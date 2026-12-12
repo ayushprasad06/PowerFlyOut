@@ -1,16 +1,12 @@
-import { Power } from "lucide-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import Settings from "./windows/Settings";
+import Flyout from "./windows/Flyout";
 import "./App.css";
 
 function App() {
-  return (
-    <div className="flex h-screen flex-col items-center justify-center gap-4 bg-zinc-900 text-white">
-      <Power size={48} />
+  const windowLabel = getCurrentWindow().label;
 
-      <h1 className="text-3xl font-semibold">
-        PowerFlyOut
-      </h1>
-    </div>
-  );
+  return windowLabel === "flyout" ? <Flyout /> : <Settings />;
 }
 
 export default App;
