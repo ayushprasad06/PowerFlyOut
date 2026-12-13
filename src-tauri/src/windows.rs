@@ -307,8 +307,8 @@ pub async fn activate_action(
         return Err("This action is hidden.".into());
     }
     let opening = flyout.opening;
-    if matches!(action, PowerAction::Shutdown) {
-        match flyout
+    match action {
+        PowerAction::Shutdown => match flyout
             .opening
             .shutdown_step(flyout.settings.menu.confirm, confirmed.unwrap_or(false))?
         {
@@ -316,14 +316,15 @@ pub async fn activate_action(
                 return show_flyout(window.app_handle(), &mut flyout, Opening::ConfirmShutdown);
             }
             ShutdownStep::Execute => flyout.opening = Opening::Consumed,
-        }
-    } else if matches!(action, PowerAction::Sleep | PowerAction::Hibernate) {
-        flyout
+        },
+        PowerAction::Restart => flyout.opening.activate(|| Ok(()))?,
+        PowerAction::Sleep | PowerAction::Hibernate => flyout
             .opening
-            .activate(|| check_suspend_available(action))?;
-    } else {
-        flyout.opening.activate(|| action.execute())?;
-        return flyout.dismiss(&window).await;
+            .activate(|| check_suspend_available(action))?,
+        PowerAction::Lock | PowerAction::SignOut => {
+            flyout.opening.activate(|| action.execute())?;
+            return flyout.dismiss(&window).await;
+        }
     }
     let dismiss = async {
         flyout.dismiss(&window).await?;

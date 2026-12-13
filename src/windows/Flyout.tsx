@@ -20,7 +20,7 @@ function Buttons({ prefs, preview, revision, confirming }: MenuSnapshot) {
   }, [error]);
   async function activate(id: Action, confirmed = false) {
     select(id);
-    if (preview || pending.current || id === "restart") return;
+    if (preview || pending.current) return;
     pending.current = true;
     try {
       await invoke("activate_action", { action: id, revision, confirmed });

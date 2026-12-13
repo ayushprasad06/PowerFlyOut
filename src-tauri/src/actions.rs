@@ -1,3 +1,5 @@
+#[cfg(windows)]
+use ::windows::Win32::System::Shutdown::{EWX_POWEROFF, EWX_REBOOT, EXIT_WINDOWS_FLAGS};
 use serde::Deserialize;
 
 #[cfg(windows)]
@@ -9,6 +11,7 @@ mod suspend;
 #[serde(rename_all = "lowercase")]
 pub enum PowerAction {
     Shutdown,
+    Restart,
     Lock,
     SignOut,
     Sleep,
@@ -19,6 +22,7 @@ impl PowerAction {
     pub fn id(self) -> &'static str {
         match self {
             Self::Shutdown => "shutdown",
+            Self::Restart => "restart",
             Self::Lock => "lock",
             Self::SignOut => "signout",
             Self::Sleep => "sleep",
@@ -28,7 +32,12 @@ impl PowerAction {
 
     pub fn execute(self) -> Result<(), String> {
         match self {
-            Self::Shutdown => shutdown(),
+            #[cfg(windows)]
+            Self::Shutdown => exit_system(EWX_POWEROFF, "shut down"),
+            #[cfg(windows)]
+            Self::Restart => exit_system(EWX_REBOOT, "restart"),
+            #[cfg(not(windows))]
+            Self::Shutdown | Self::Restart => Err(format!("{} requires Windows.", self.id())),
             Self::Lock => lock_session(),
             Self::SignOut => sign_out(),
             #[cfg(windows)]
@@ -48,19 +57,12 @@ pub fn check_suspend_available(action: PowerAction) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn shutdown() -> Result<(), String> {
-    use ::windows::Win32::System::Shutdown::{
-        EWX_POWEROFF, ExitWindowsEx, SHTDN_REASON_FLAG_PLANNED,
-    };
+fn exit_system(flag: EXIT_WINDOWS_FLAGS, verb: &str) -> Result<(), String> {
+    use ::windows::Win32::System::Shutdown::{ExitWindowsEx, SHTDN_REASON_FLAG_PLANNED};
     let _privilege = privilege::ShutdownPrivilege::enable()
         .map_err(|e| format!("Windows could not enable shutdown permission: {e}"))?;
-    unsafe { ExitWindowsEx(EWX_POWEROFF, SHTDN_REASON_FLAG_PLANNED) }
-        .map_err(|e| format!("Windows could not shut down this PC: {e}"))
-}
-
-#[cfg(not(windows))]
-fn shutdown() -> Result<(), String> {
-    Err("Shutting down requires Windows.".into())
+    unsafe { ExitWindowsEx(flag, SHTDN_REASON_FLAG_PLANNED) }
+        .map_err(|e| format!("Windows could not {verb} this PC: {e}"))
 }
 
 #[cfg(windows)]
@@ -166,18 +168,19 @@ mod tests {
     }
 
     #[test]
-    fn signout_button_id_dispatches_once() {
-        let action: PowerAction = serde_json::from_str(r#""signout""#).unwrap();
-        assert!(matches!(action, PowerAction::SignOut));
-        let mut opening = Opening::Live;
-        let mut calls = Vec::new();
-        let mut record = || {
-            calls.push(action.id());
-            Ok(())
-        };
-        assert!(opening.activate(&mut record).is_ok());
-        assert!(opening.activate(record).is_err());
-        assert_eq!(calls, ["signout"]);
+    fn signout_and_restart_button_ids_dispatch_once() {
+        for id in ["signout", "restart"] {
+            let action: PowerAction = serde_json::from_value(serde_json::json!(id)).unwrap();
+            let mut opening = Opening::Live;
+            let mut calls = Vec::new();
+            let mut record = || {
+                calls.push(action.id());
+                Ok(())
+            };
+            assert!(opening.activate(&mut record).is_ok());
+            assert!(opening.activate(record).is_err());
+            assert_eq!(calls, [id]);
+        }
     }
 
     #[test]
