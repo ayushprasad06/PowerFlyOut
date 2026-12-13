@@ -25,7 +25,7 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Graphics_Dwm"] }
+windows = { version = "0.62", features = ["Win32_Graphics_Dwm", "Win32_System_Shutdown"] }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

@@ -1,3 +1,4 @@
+use crate::actions::{Opening, PowerAction};
 use crate::settings::{MenuPrefs, Settings};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,6 +11,7 @@ use tauri::{Emitter, PhysicalPosition, PhysicalSize};
 struct Flyout {
     settings: Settings,
     revision: u64,
+    opening: Opening,
     destroyed: Receiver<()>,
 }
 
@@ -20,6 +22,7 @@ pub fn setup_flyout(app: &AppHandle, settings: Settings) {
     app.manage(Mutex::new(Flyout {
         settings,
         revision: 0,
+        opening: Opening::Preview,
         destroyed,
     }));
     if enabled {
@@ -157,12 +160,14 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
 #[derive(Clone, Serialize)]
 pub struct MenuSnapshot {
     revision: u64,
+    preview: bool,
     prefs: MenuPrefs,
 }
 
 fn snapshot(flyout: &Flyout) -> MenuSnapshot {
     MenuSnapshot {
         revision: flyout.revision,
+        preview: flyout.opening != Opening::Live,
         prefs: flyout.settings.menu.clone(),
     }
 }
@@ -239,13 +244,14 @@ pub async fn set_menu_settings(app: AppHandle, prefs: MenuPrefs) -> Result<MenuS
     Ok(snapshot(&flyout))
 }
 
-fn show_flyout(app: &AppHandle, flyout: &mut Flyout) -> Result<(), String> {
+fn show_flyout(app: &AppHandle, flyout: &mut Flyout, opening: Opening) -> Result<(), String> {
     let window = match app.get_webview_window("flyout") {
         Some(window) => window,
         None => create_flyout(app)?,
     };
     layout(app, &window, &flyout.settings.menu)?;
     flyout.revision += 1;
+    flyout.opening = opening;
     window
         .emit_to("flyout", "menu-changed", snapshot(flyout))
         .map_err(|e| e.to_string())?;
@@ -254,10 +260,43 @@ fn show_flyout(app: &AppHandle, flyout: &mut Flyout) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn preview_flyout(app: AppHandle) -> Result<(), String> {
+    let state = app.state::<Mutex<Flyout>>();
+    let mut flyout = state.lock().await;
+    show_flyout(&app, &mut flyout, Opening::Preview)
+}
+
+#[tauri::command]
+pub async fn activate_action(
+    window: WebviewWindow,
+    action: PowerAction,
+    revision: u64,
+) -> Result<(), String> {
+    if window.label() != "flyout" {
+        return Err("Only the power flyout can execute actions.".into());
+    }
+    let state = window.state::<Mutex<Flyout>>();
+    let mut flyout = state.lock().await;
+    if revision != flyout.revision || !window.is_visible().map_err(|e| e.to_string())? {
+        return Err("This flyout is no longer active.".into());
+    }
+    if !flyout
+        .settings
+        .menu
+        .visible
+        .iter()
+        .any(|id| id == action.id())
+    {
+        return Err("This action is hidden.".into());
+    }
+    flyout.opening.activate(|| action.execute())?;
+    flyout.dismiss(&window).await
+}
+
 pub async fn open_flyout(app: AppHandle) -> Result<(), String> {
     let state = app.state::<Mutex<Flyout>>();
     let mut flyout = state.lock().await;
-    show_flyout(&app, &mut flyout)
+    show_flyout(&app, &mut flyout, Opening::Live)
 }
 
 pub async fn toggle_flyout(app: AppHandle) -> Result<(), String> {
@@ -268,7 +307,7 @@ pub async fn toggle_flyout(app: AppHandle) -> Result<(), String> {
             return flyout.dismiss(&window).await;
         }
     }
-    show_flyout(&app, &mut flyout)
+    show_flyout(&app, &mut flyout, Opening::Live)
 }
 
 #[tauri::command]

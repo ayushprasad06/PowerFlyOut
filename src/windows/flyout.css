@@ -51,6 +51,16 @@ body:has(.native-menu),
 .native-menu button:hover {
   background: light-dark(#0001, #fff1);
 }
+.native-menu .action-error {
+  width: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.native-menu .action-error button {
+  padding: 2px 8px;
+  text-decoration: underline;
+}
 .native-menu button[aria-pressed="true"] {
   background: light-dark(#dedede99, #62626299);
 }

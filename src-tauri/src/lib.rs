@@ -1,3 +1,4 @@
+mod actions;
 mod settings;
 mod shortcuts;
 mod tray;
@@ -41,7 +42,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            windows::open_flyout,
+            windows::preview_flyout,
+            windows::activate_action,
             windows::get_menu_settings,
             windows::set_menu_settings,
             windows::get_extra_responsiveness,
