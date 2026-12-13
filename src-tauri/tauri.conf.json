@@ -15,6 +15,7 @@
         "label": "main",
         "create": false,
         "title": "PowerFlyOut",
+        "decorations": false,
         "width": 800,
         "height": 600,
         "visible": false,
