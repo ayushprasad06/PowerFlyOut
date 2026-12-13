@@ -185,7 +185,7 @@ export default function Settings() {
             title="Preview Power Menu"
             onClick={() => {
               void pending.current
-                .then(() => invoke("open_flyout"))
+                .then(() => invoke("preview_flyout"))
                 .catch((reason) => setError(String(reason)));
             }}
           >

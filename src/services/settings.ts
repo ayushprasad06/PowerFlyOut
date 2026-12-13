@@ -21,7 +21,7 @@ export type MenuPrefs = Pick<
   | "animations"
 >;
 
-export type MenuSnapshot = { revision: number; prefs: MenuPrefs };
+export type MenuSnapshot = { revision: number; preview: boolean; prefs: MenuPrefs };
 
 export function getMenuSettings() {
   return invoke<MenuSnapshot>("get_menu_settings");

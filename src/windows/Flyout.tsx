@@ -1,21 +1,40 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
 import { actions, type Action } from "../settings/preferences";
-import { getMenuSettings, type MenuSnapshot, type MenuPrefs } from "../services/settings";
+import { getMenuSettings, type MenuSnapshot } from "../services/settings";
 import "./flyout.css";
 
-function Buttons({ prefs }: { prefs: MenuPrefs }) {
+function Buttons({ prefs, preview, revision }: MenuSnapshot) {
   const items = prefs.order.filter((id) => prefs.visible.includes(id));
   const [selected, select] = useState<Action>(prefs.highlighted);
   const group = useRef<HTMLDivElement>(null);
+  const pending = useRef(false);
+  const [error, setError] = useState("");
   const vertical = prefs.position === "Left" || prefs.position === "Right";
   useEffect(() => {
     const focus = () => group.current?.querySelector<HTMLButtonElement>("[tabindex='0']")?.focus();
     if (document.hasFocus()) focus();
     window.addEventListener("focus", focus);
     return () => window.removeEventListener("focus", focus);
-  }, []);
+  }, [error]);
+  async function activate(id: Action) {
+    select(id);
+    if (preview || pending.current || (id !== "lock" && id !== "signout")) return;
+    pending.current = true;
+    try {
+      await invoke("activate_action", { action: id, revision });
+      // Dismissal follows success. A new opening mounts fresh controls.
+    } catch (reason) {
+      setError(String(reason));
+    }
+  }
   function navigate(event: KeyboardEvent) {
+    if (event.repeat && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      return;
+    }
+    if (error) return;
     const step = ["ArrowDown", "ArrowRight"].includes(event.key)
       ? 1
       : ["ArrowUp", "ArrowLeft"].includes(event.key)
@@ -43,23 +62,39 @@ function Buttons({ prefs }: { prefs: MenuPrefs }) {
       }
       onKeyDown={navigate}
     >
-      {items.map((id) => {
-        const { icon: Icon, label } = actions[id];
-        return (
+      {error ? (
+        <div className="action-error">
+          <span role="alert">{error}</span>
           <button
-            key={id}
             type="button"
-            aria-label={label}
-            aria-pressed={selected === id}
-            tabIndex={selected === id ? 0 : -1}
-            onFocus={() => select(id)}
-            onClick={() => select(id)}
+            autoFocus
+            onClick={() => {
+              pending.current = false;
+              setError("");
+            }}
           >
-            <Icon size={Math.round((38 * prefs.size) / 100)} />
-            {prefs.labels && <span>{label}</span>}
+            Back
           </button>
-        );
-      })}
+        </div>
+      ) : (
+        items.map((id) => {
+          const { icon: Icon, label } = actions[id];
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-label={label}
+              aria-pressed={selected === id}
+              tabIndex={selected === id ? 0 : -1}
+              onFocus={() => select(id)}
+              onClick={() => void activate(id)}
+            >
+              <Icon size={Math.round((38 * prefs.size) / 100)} />
+              {prefs.labels && <span>{label}</span>}
+            </button>
+          );
+        })
+      )}
     </div>
   );
 }
@@ -92,5 +127,5 @@ export default function Flyout() {
       window.removeEventListener("keydown", dismiss);
     };
   }, []);
-  return snapshot ? <Buttons key={snapshot.revision} prefs={snapshot.prefs} /> : null;
+  return snapshot ? <Buttons key={snapshot.revision} {...snapshot} /> : null;
 }
