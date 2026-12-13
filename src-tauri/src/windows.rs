@@ -1,3 +1,4 @@
+use crate::actions::{Opening, PowerAction, ShutdownStep, check_suspend_available};
 use crate::settings::{MenuPrefs, Settings};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,6 +11,7 @@ use tauri::{Emitter, PhysicalPosition, PhysicalSize};
 struct Flyout {
     settings: Settings,
     revision: u64,
+    opening: Opening,
     destroyed: Receiver<()>,
 }
 
@@ -20,6 +22,7 @@ pub fn setup_flyout(app: &AppHandle, settings: Settings) {
     app.manage(Mutex::new(Flyout {
         settings,
         revision: 0,
+        opening: Opening::Preview,
         destroyed,
     }));
     if enabled {
@@ -27,10 +30,11 @@ pub fn setup_flyout(app: &AppHandle, settings: Settings) {
         tauri::async_runtime::spawn(async move {
             let state = app.state::<Mutex<Flyout>>();
             let mut flyout = state.lock().await;
-            if flyout.settings.responsive() {
-                if let Err(error) = flyout.prepare(&app, true).await {
-                    eprintln!("Failed to prepare flyout: {error}");
-                }
+            if !flyout.settings.responsive() {
+                return;
+            }
+            if let Err(error) = flyout.prepare(&app, true).await {
+                eprintln!("Failed to prepare flyout: {error}");
             }
         });
     }
@@ -142,12 +146,13 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
             let state = target.state::<Mutex<Flyout>>();
             let mut flyout = state.lock().await;
             // Ignore late events for a hidden/destroyed window or one that regained focus.
-            if target.is_visible().unwrap_or(false)
-                && !(on_blur && target.is_focused().unwrap_or(false))
+            if !target.is_visible().unwrap_or(false)
+                || (on_blur && target.is_focused().unwrap_or(false))
             {
-                if let Err(error) = flyout.dismiss(&target).await {
-                    eprintln!("Failed to dismiss flyout: {error}");
-                }
+                return;
+            }
+            if let Err(error) = flyout.dismiss(&target).await {
+                eprintln!("Failed to dismiss flyout: {error}");
             }
         });
     });
@@ -157,17 +162,26 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
 #[derive(Clone, Serialize)]
 pub struct MenuSnapshot {
     revision: u64,
+    preview: bool,
+    confirming: bool,
     prefs: MenuPrefs,
 }
 
 fn snapshot(flyout: &Flyout) -> MenuSnapshot {
     MenuSnapshot {
         revision: flyout.revision,
+        preview: matches!(flyout.opening, Opening::Preview | Opening::Consumed),
+        confirming: flyout.opening == Opening::ConfirmShutdown,
         prefs: flyout.settings.menu.clone(),
     }
 }
 
-fn layout(app: &AppHandle, window: &WebviewWindow, prefs: &MenuPrefs) -> Result<(), String> {
+fn layout(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    prefs: &MenuPrefs,
+    opening: Opening,
+) -> Result<(), String> {
     let monitor = app
         .cursor_position()
         .ok()
@@ -187,8 +201,14 @@ fn layout(app: &AppHandle, window: &WebviewWindow, prefs: &MenuPrefs) -> Result<
     };
     let pixels = |v: u32| (v as f64 * scale).round() as u32;
     let sized = |v: u32| pixels((v * prefs.size as u32 + 50) / 100);
-    let w = sized(w).min(area.size.width);
-    let h = sized(h).min(area.size.height);
+    // The question must also fit when the regular menu is vertical or has one small button.
+    let (w, h) = if opening == Opening::ConfirmShutdown {
+        (pixels(280), pixels(116))
+    } else {
+        (sized(w), sized(h))
+    };
+    let w = w.min(area.size.width);
+    let h = h.min(area.size.height);
     let dx = area.size.width - w;
     let dy = area.size.height - h;
     let pad = pixels(12);
@@ -224,28 +244,34 @@ pub async fn get_menu_settings(app: AppHandle) -> Result<MenuSnapshot, String> {
 pub async fn set_menu_settings(app: AppHandle, prefs: MenuPrefs) -> Result<MenuSnapshot, String> {
     let state = app.state::<Mutex<Flyout>>();
     let mut flyout = state.lock().await;
-    if prefs != flyout.settings.menu {
-        flyout.settings.set_menu(prefs)?;
-        flyout.revision += 1;
-        if let Some(window) = app.get_webview_window("flyout") {
-            if window.is_visible().map_err(|e| e.to_string())? {
-                layout(&app, &window, &flyout.settings.menu)?;
-            }
-            window
-                .emit_to("flyout", "menu-changed", snapshot(&flyout))
-                .map_err(|e| e.to_string())?;
-        }
+    if prefs == flyout.settings.menu {
+        return Ok(snapshot(&flyout));
     }
-    Ok(snapshot(&flyout))
+    flyout.settings.set_menu(prefs)?;
+    flyout.revision += 1;
+    if flyout.opening == Opening::ConfirmShutdown {
+        flyout.opening = Opening::Live;
+    }
+    let updated = snapshot(&flyout);
+    if let Some(window) = app.get_webview_window("flyout") {
+        if window.is_visible().map_err(|e| e.to_string())? {
+            layout(&app, &window, &updated.prefs, flyout.opening)?;
+        }
+        window
+            .emit_to("flyout", "menu-changed", &updated)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(updated)
 }
 
-fn show_flyout(app: &AppHandle, flyout: &mut Flyout) -> Result<(), String> {
+fn show_flyout(app: &AppHandle, flyout: &mut Flyout, opening: Opening) -> Result<(), String> {
     let window = match app.get_webview_window("flyout") {
         Some(window) => window,
         None => create_flyout(app)?,
     };
-    layout(app, &window, &flyout.settings.menu)?;
+    layout(app, &window, &flyout.settings.menu, opening)?;
     flyout.revision += 1;
+    flyout.opening = opening;
     window
         .emit_to("flyout", "menu-changed", snapshot(flyout))
         .map_err(|e| e.to_string())?;
@@ -254,21 +280,124 @@ fn show_flyout(app: &AppHandle, flyout: &mut Flyout) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn preview_flyout(app: AppHandle) -> Result<(), String> {
+    let state = app.state::<Mutex<Flyout>>();
+    let mut flyout = state.lock().await;
+    show_flyout(&app, &mut flyout, Opening::Preview)
+}
+
+#[tauri::command]
+pub async fn activate_action(
+    window: WebviewWindow,
+    action: PowerAction,
+    revision: u64,
+    confirmed: Option<bool>,
+) -> Result<(), String> {
+    if window.label() != "flyout" {
+        return Err("Only the power flyout can execute actions.".into());
+    }
+    let state = window.state::<Mutex<Flyout>>();
+    let mut flyout = state.lock().await;
+    if revision != flyout.revision || !window.is_visible().map_err(|e| e.to_string())? {
+        return Err("This flyout is no longer active.".into());
+    }
+    if !flyout
+        .settings
+        .menu
+        .visible
+        .iter()
+        .any(|id| id == action.id())
+    {
+        return Err("This action is hidden.".into());
+    }
+    let opening = flyout.opening;
+    match action {
+        PowerAction::Shutdown => {
+            let step =
+                opening.shutdown_step(flyout.settings.menu.confirm, confirmed.unwrap_or(false))?;
+            if matches!(step, ShutdownStep::Ask) {
+                return show_flyout(window.app_handle(), &mut flyout, Opening::ConfirmShutdown);
+            }
+        }
+        PowerAction::Restart => opening.require_live()?,
+        PowerAction::Sleep | PowerAction::Hibernate => {
+            opening.require_live()?;
+            check_suspend_available(action)?;
+        }
+        PowerAction::Lock | PowerAction::SignOut => {
+            flyout.opening.activate(|| action.execute())?;
+            return flyout.dismiss(&window).await;
+        }
+    }
+    flyout.opening = Opening::Consumed;
+    let dismiss = async {
+        flyout.dismiss(&window).await?;
+        // In reuse mode the hide request is queued on the UI thread.
+        if flyout.settings.responsive() && window.is_visible().map_err(|e| e.to_string())? {
+            return Err("Could not dismiss the power menu.".into());
+        }
+        Ok(())
+    };
+    match execute_after_dismiss(dismiss, move || action.execute()).await {
+        Ok(()) => Ok(()),
+        Err(ActionError::Dismiss(error)) => {
+            flyout.opening = opening;
+            Err(error)
+        }
+        Err(ActionError::Execute(error)) => {
+            // The originating webview may have been destroyed during dismissal.
+            #[cfg(windows)]
+            show_action_error(error.clone());
+            Err(error)
+        }
+    }
+}
+
+#[cfg(windows)]
+fn show_action_error(error: String) {
+    use ::windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+    use ::windows::core::{HSTRING, w};
+    tauri::async_runtime::spawn_blocking(move || unsafe {
+        MessageBoxW(
+            None,
+            &HSTRING::from(error),
+            w!("PowerFlyOut"),
+            MB_OK | MB_ICONERROR,
+        );
+    });
+}
+
+enum ActionError {
+    Dismiss(String),
+    Execute(String),
+}
+
+async fn execute_after_dismiss(
+    dismiss: impl Future<Output = Result<(), String>>,
+    execute: impl FnOnce() -> Result<(), String> + Send + 'static,
+) -> Result<(), ActionError> {
+    dismiss.await.map_err(ActionError::Dismiss)?;
+    tauri::async_runtime::spawn_blocking(execute)
+        .await
+        .map_err(|e| ActionError::Execute(e.to_string()))?
+        .map_err(ActionError::Execute)
+}
+
 pub async fn open_flyout(app: AppHandle) -> Result<(), String> {
     let state = app.state::<Mutex<Flyout>>();
     let mut flyout = state.lock().await;
-    show_flyout(&app, &mut flyout)
+    show_flyout(&app, &mut flyout, Opening::Live)
 }
 
 pub async fn toggle_flyout(app: AppHandle) -> Result<(), String> {
     let state = app.state::<Mutex<Flyout>>();
     let mut flyout = state.lock().await;
-    if let Some(window) = app.get_webview_window("flyout") {
-        if window.is_visible().map_err(|e| e.to_string())? {
-            return flyout.dismiss(&window).await;
+    match app.get_webview_window("flyout") {
+        Some(window) if window.is_visible().map_err(|e| e.to_string())? => {
+            flyout.dismiss(&window).await
         }
+        _ => show_flyout(&app, &mut flyout, Opening::Live),
     }
-    show_flyout(&app, &mut flyout)
 }
 
 #[tauri::command]
@@ -320,4 +449,36 @@ pub fn open_settings(app: &AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn action_waits_for_dismissal_and_surfaces_failure() {
+        let dismissed = Arc::new(AtomicBool::new(false));
+        let observed = dismissed.clone();
+        let result = tauri::async_runtime::block_on(execute_after_dismiss(
+            async {
+                dismissed.store(true, Ordering::SeqCst);
+                Ok(())
+            },
+            move || {
+                assert!(observed.load(Ordering::SeqCst));
+                Err("mock suspend failure".into())
+            },
+        ));
+        assert!(matches!(result, Err(ActionError::Execute(e)) if e == "mock suspend failure"));
+    }
+
+    #[test]
+    fn failed_dismissal_skips_suspend() {
+        let result = tauri::async_runtime::block_on(execute_after_dismiss(
+            async { Err("mock dismissal failure".into()) },
+            || panic!("suspend ran after dismissal failed"),
+        ));
+        assert!(matches!(result, Err(ActionError::Dismiss(e)) if e == "mock dismissal failure"));
+    }
 }

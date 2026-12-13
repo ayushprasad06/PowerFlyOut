@@ -14,6 +14,8 @@ const ACTIONS: [&str; 6] = [
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct MenuPrefs {
+    #[serde(default)]
+    pub confirm: bool,
     pub theme: String,
     pub transparency: u8,
     #[serde(default = "medium_size")]
@@ -72,6 +74,10 @@ impl MenuPrefs {
                 .clone();
         }
         Self {
+            confirm: fields
+                .get("confirmShutdown")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             size: fields
                 .get("powerMenuSize")
                 .and_then(Value::as_u64)
@@ -104,6 +110,7 @@ impl MenuPrefs {
 
     fn write(&self, fields: &mut Map<String, Value>) {
         for (key, value) in [
+            ("confirmShutdown", json!(self.confirm)),
             ("theme", json!(self.theme.to_lowercase())),
             ("flyoutPosition", json!(self.position.to_lowercase())),
             ("actionOrder", json!(self.order)),
@@ -153,7 +160,6 @@ impl Settings {
             fields.insert("extraResponsiveness".into(), json!(false));
             fields.insert("shortcut".into(), json!("Ctrl+Alt+P"));
             fields.insert("launchAtStartup".into(), json!(false));
-            fields.insert("confirmShutdown".into(), json!(true));
             store.commit(fields)?;
         }
         Ok(store)
@@ -199,6 +205,20 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn confirmation_defaults_off_and_reads_and_writes_the_existing_key() {
+        let mut fields = Map::new();
+        let mut prefs = MenuPrefs::read(&fields);
+        assert!(!prefs.confirm);
+        prefs.write(&mut fields);
+        assert_eq!(fields["confirmShutdown"], false);
+        prefs.confirm = true;
+        prefs.write(&mut fields);
+        assert!(MenuPrefs::read(&fields).confirm);
+        fields.insert("confirmShutdown".into(), json!("invalid"));
+        assert!(!MenuPrefs::read(&fields).confirm);
+    }
 
     #[test]
     fn legacy_fields_keep_valid_selection_and_settings() {

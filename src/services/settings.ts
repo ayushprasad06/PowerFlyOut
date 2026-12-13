@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Preferences } from "../settings/preferences";
 
 export function getExtraResponsiveness() {
   return invoke<boolean>("get_extra_responsiveness");
@@ -8,20 +9,23 @@ export function setExtraResponsiveness(enabled: boolean) {
   return invoke<void>("set_extra_responsiveness", { enabled });
 }
 
-export type MenuPrefs = Pick<
-  import("../settings/preferences").Preferences,
-  | "order"
-  | "visible"
-  | "highlighted"
-  | "theme"
-  | "position"
-  | "transparency"
-  | "size"
-  | "labels"
-  | "animations"
->;
+export function menuFields(prefs: Preferences) {
+  return {
+    confirm: prefs.confirm,
+    order: prefs.order,
+    visible: prefs.visible,
+    highlighted: prefs.highlighted,
+    theme: prefs.theme,
+    position: prefs.position,
+    transparency: prefs.transparency,
+    size: prefs.size,
+    labels: prefs.labels,
+    animations: prefs.animations,
+  };
+}
 
-export type MenuSnapshot = { revision: number; prefs: MenuPrefs };
+type MenuPrefs = ReturnType<typeof menuFields>;
+export type MenuSnapshot = { revision: number; preview: boolean; confirming: boolean; prefs: MenuPrefs };
 
 export function getMenuSettings() {
   return invoke<MenuSnapshot>("get_menu_settings");
@@ -29,18 +33,4 @@ export function getMenuSettings() {
 
 export function setMenuSettings(prefs: MenuPrefs) {
   return invoke<MenuSnapshot>("set_menu_settings", { prefs });
-}
-
-export function menuFields({
-  order,
-  visible,
-  highlighted,
-  theme,
-  position,
-  transparency,
-  size,
-  labels,
-  animations,
-}: MenuPrefs): MenuPrefs {
-  return { order, visible, highlighted, theme, position, transparency, size, labels, animations };
 }

@@ -51,11 +51,50 @@ body:has(.native-menu),
 .native-menu button:hover {
   background: light-dark(#0001, #fff1);
 }
+.native-menu .action-error {
+  width: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.native-menu .action-error button {
+  padding: 2px 8px;
+  text-decoration: underline;
+}
 .native-menu button[aria-pressed="true"] {
   background: light-dark(#dedede99, #62626299);
 }
 .native-menu button:focus-visible {
   outline: none;
+}
+.native-menu.shutdown-dialog {
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: light-dark(#f3f3f3, #2b2b2b);
+  font-size: 14px;
+}
+.shutdown-dialog h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.shutdown-choices {
+  display: flex;
+  gap: 8px;
+}
+.shutdown-choices button {
+  min-height: 32px;
+  border: 1px solid light-dark(#0002, #fff2);
+  border-radius: 4px;
+  background: light-dark(#fff, #383838);
+}
+.shutdown-choices button[data-autofocus] {
+  color: light-dark(white, #101010);
+  background: light-dark(#0067c0, #60cdff);
+}
+.shutdown-choices button:focus {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
 }
 @media (forced-colors: active) {
   .native-menu button[aria-pressed="true"] {

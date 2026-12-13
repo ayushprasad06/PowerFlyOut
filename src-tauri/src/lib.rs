@@ -1,28 +1,41 @@
+mod actions;
 mod settings;
 mod shortcuts;
 mod tray;
 mod windows;
 
-// Only open the menu. Never execute a power action from a URI.
+enum LaunchWindow {
+    Settings,
+    Flyout,
+}
+
+fn launch_window(app: &tauri::AppHandle, target: LaunchWindow) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let result = match target {
+            LaunchWindow::Settings => windows::open_settings(&app),
+            LaunchWindow::Flyout => windows::open_flyout(app).await,
+        };
+        if let Err(error) = result {
+            eprintln!("{error}");
+        }
+    });
+}
+
 fn route_launch(app: &tauri::AppHandle, args: Vec<String>) {
+    // Copilot sends a second URI on key release. Opening again would steal focus.
     if args.iter().any(|arg| {
         arg.trim_end_matches('/')
             .eq_ignore_ascii_case("powerflyout-demo://release")
     }) {
         return;
     }
-    // Start menu requests Settings. A plain Copilot launch has no arguments.
-    let settings = args.iter().any(|arg| arg == "--settings");
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        if !settings {
-            if let Err(error) = windows::open_flyout(app).await {
-                eprintln!("{error}");
-            }
-        } else if let Err(error) = windows::open_settings(&app) {
-            eprintln!("{error}");
-        }
-    });
+    let target = if args.iter().any(|arg| arg == "--settings") {
+        LaunchWindow::Settings
+    } else {
+        LaunchWindow::Flyout
+    };
+    launch_window(app, target);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -41,7 +54,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            windows::open_flyout,
+            windows::preview_flyout,
+            windows::activate_action,
             windows::get_menu_settings,
             windows::set_menu_settings,
             windows::get_extra_responsiveness,
