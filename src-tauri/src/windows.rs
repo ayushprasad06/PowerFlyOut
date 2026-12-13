@@ -1,4 +1,4 @@
-use crate::actions::{Opening, PowerAction, check_sleep_available};
+use crate::actions::{Opening, PowerAction, check_suspend_available};
 use crate::settings::{MenuPrefs, Settings};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -289,26 +289,26 @@ pub async fn activate_action(
     {
         return Err("This action is hidden.".into());
     }
-    if matches!(action, PowerAction::Sleep) {
-        flyout.opening.activate(check_sleep_available)?;
+    if matches!(action, PowerAction::Sleep | PowerAction::Hibernate) {
+        flyout.opening.activate(|| check_suspend_available(action))?;
         let dismiss = async {
             flyout.dismiss(&window).await?;
             // In reuse mode the hide request is queued on the UI thread.
             if flyout.settings.responsive() && window.is_visible().map_err(|e| e.to_string())? {
-                return Err("Could not hide the power menu before Sleep.".into());
+                return Err("Could not hide the power menu before suspending.".into());
             }
             Ok(())
         };
-        return match sleep_after_dismiss(dismiss, move || action.execute()).await {
+        return match suspend_after_dismiss(dismiss, move || action.execute()).await {
             Ok(()) => Ok(()),
-            Err(SleepError::Dismiss(error)) => {
+            Err(SuspendError::Dismiss(error)) => {
                 flyout.opening = Opening::Live;
                 Err(error)
             }
-            Err(SleepError::Suspend(error)) => {
+            Err(SuspendError::Suspend(error)) => {
                 // The originating webview may have been destroyed during dismissal.
                 #[cfg(windows)]
-                show_sleep_error(error.clone());
+                show_suspend_error(error.clone());
                 Err(error)
             }
         };
@@ -318,7 +318,7 @@ pub async fn activate_action(
 }
 
 #[cfg(windows)]
-fn show_sleep_error(error: String) {
+fn show_suspend_error(error: String) {
     use ::windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
     use ::windows::core::{HSTRING, w};
     tauri::async_runtime::spawn_blocking(move || unsafe {
@@ -331,20 +331,20 @@ fn show_sleep_error(error: String) {
     });
 }
 
-enum SleepError {
+enum SuspendError {
     Dismiss(String),
     Suspend(String),
 }
 
-async fn sleep_after_dismiss(
+async fn suspend_after_dismiss(
     dismiss: impl Future<Output = Result<(), String>>,
     suspend: impl FnOnce() -> Result<(), String> + Send + 'static,
-) -> Result<(), SleepError> {
-    dismiss.await.map_err(SleepError::Dismiss)?;
+) -> Result<(), SuspendError> {
+    dismiss.await.map_err(SuspendError::Dismiss)?;
     tauri::async_runtime::spawn_blocking(suspend)
         .await
-        .map_err(|e| SleepError::Suspend(e.to_string()))?
-        .map_err(SleepError::Suspend)
+        .map_err(|e| SuspendError::Suspend(e.to_string()))?
+        .map_err(SuspendError::Suspend)
 }
 
 pub async fn open_flyout(app: AppHandle) -> Result<(), String> {
@@ -421,10 +421,10 @@ mod tests {
     use std::sync::Arc;
 
     #[test]
-    fn sleep_waits_for_dismissal_and_surfaces_suspend_failure() {
+    fn suspend_waits_for_dismissal_and_surfaces_suspend_failure() {
         let dismissed = Arc::new(AtomicBool::new(false));
         let observed = dismissed.clone();
-        let result = tauri::async_runtime::block_on(sleep_after_dismiss(
+        let result = tauri::async_runtime::block_on(suspend_after_dismiss(
             async {
                 dismissed.store(true, Ordering::SeqCst);
                 Ok(())
@@ -434,15 +434,15 @@ mod tests {
                 Err("mock suspend failure".into())
             },
         ));
-        assert!(matches!(result, Err(SleepError::Suspend(e)) if e == "mock suspend failure"));
+        assert!(matches!(result, Err(SuspendError::Suspend(e)) if e == "mock suspend failure"));
     }
 
     #[test]
     fn failed_dismissal_skips_suspend() {
-        let result = tauri::async_runtime::block_on(sleep_after_dismiss(
+        let result = tauri::async_runtime::block_on(suspend_after_dismiss(
             async { Err("mock dismissal failure".into()) },
             || panic!("suspend ran after dismissal failed"),
         ));
-        assert!(matches!(result, Err(SleepError::Dismiss(e)) if e == "mock dismissal failure"));
+        assert!(matches!(result, Err(SuspendError::Dismiss(e)) if e == "mock dismissal failure"));
     }
 }

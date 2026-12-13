@@ -1,7 +1,7 @@
 use serde::Deserialize;
 
 #[cfg(windows)]
-mod sleep;
+mod suspend;
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -9,6 +9,7 @@ pub enum PowerAction {
     Lock,
     SignOut,
     Sleep,
+    Hibernate,
 }
 
 impl PowerAction {
@@ -17,6 +18,7 @@ impl PowerAction {
             Self::Lock => "lock",
             Self::SignOut => "signout",
             Self::Sleep => "sleep",
+            Self::Hibernate => "hibernate",
         }
     }
 
@@ -25,19 +27,19 @@ impl PowerAction {
             Self::Lock => lock_session(),
             Self::SignOut => sign_out(),
             #[cfg(windows)]
-            Self::Sleep => sleep::suspend(),
+            Self::Sleep | Self::Hibernate => suspend::request(self),
             #[cfg(not(windows))]
-            Self::Sleep => Err("Sleep requires Windows.".into()),
+            Self::Sleep | Self::Hibernate => Err(format!("{} requires Windows.", self.id())),
         }
     }
 }
 
 #[cfg(windows)]
-pub use sleep::check_available as check_sleep_available;
+pub use suspend::check_available as check_suspend_available;
 
 #[cfg(not(windows))]
-pub fn check_sleep_available() -> Result<(), String> {
-    Err("Sleep requires Windows.".into())
+pub fn check_suspend_available(action: PowerAction) -> Result<(), String> {
+    Err(format!("{} requires Windows.", action.id()))
 }
 
 #[cfg(windows)]
@@ -90,6 +92,13 @@ impl Opening {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hibernate_button_selects_hibernate() {
+        let action: PowerAction = serde_json::from_str(r#""hibernate""#).unwrap();
+        assert!(matches!(action, PowerAction::Hibernate));
+        assert_eq!(action.id(), "hibernate");
+    }
 
     #[test]
     fn signout_button_id_dispatches_once() {
