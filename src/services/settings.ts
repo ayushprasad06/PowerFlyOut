@@ -10,6 +10,7 @@ export function setExtraResponsiveness(enabled: boolean) {
 
 export type MenuPrefs = Pick<
   import("../settings/preferences").Preferences,
+  | "confirm"
   | "order"
   | "visible"
   | "highlighted"
@@ -21,7 +22,7 @@ export type MenuPrefs = Pick<
   | "animations"
 >;
 
-export type MenuSnapshot = { revision: number; preview: boolean; prefs: MenuPrefs };
+export type MenuSnapshot = { revision: number; preview: boolean; confirming: boolean; prefs: MenuPrefs };
 
 export function getMenuSettings() {
   return invoke<MenuSnapshot>("get_menu_settings");
@@ -32,6 +33,7 @@ export function setMenuSettings(prefs: MenuPrefs) {
 }
 
 export function menuFields({
+  confirm,
   order,
   visible,
   highlighted,
@@ -42,5 +44,5 @@ export function menuFields({
   labels,
   animations,
 }: MenuPrefs): MenuPrefs {
-  return { order, visible, highlighted, theme, position, transparency, size, labels, animations };
+  return { confirm, order, visible, highlighted, theme, position, transparency, size, labels, animations };
 }

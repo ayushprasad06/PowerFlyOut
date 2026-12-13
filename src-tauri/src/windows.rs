@@ -1,4 +1,4 @@
-use crate::actions::{Opening, PowerAction, check_suspend_available};
+use crate::actions::{Opening, PowerAction, ShutdownStep, check_suspend_available};
 use crate::settings::{MenuPrefs, Settings};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -161,18 +161,25 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
 pub struct MenuSnapshot {
     revision: u64,
     preview: bool,
+    confirming: bool,
     prefs: MenuPrefs,
 }
 
 fn snapshot(flyout: &Flyout) -> MenuSnapshot {
     MenuSnapshot {
         revision: flyout.revision,
-        preview: flyout.opening != Opening::Live,
+        preview: matches!(flyout.opening, Opening::Preview | Opening::Consumed),
+        confirming: flyout.opening == Opening::ConfirmShutdown,
         prefs: flyout.settings.menu.clone(),
     }
 }
 
-fn layout(app: &AppHandle, window: &WebviewWindow, prefs: &MenuPrefs) -> Result<(), String> {
+fn layout(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    prefs: &MenuPrefs,
+    opening: Opening,
+) -> Result<(), String> {
     let monitor = app
         .cursor_position()
         .ok()
@@ -192,8 +199,14 @@ fn layout(app: &AppHandle, window: &WebviewWindow, prefs: &MenuPrefs) -> Result<
     };
     let pixels = |v: u32| (v as f64 * scale).round() as u32;
     let sized = |v: u32| pixels((v * prefs.size as u32 + 50) / 100);
-    let w = sized(w).min(area.size.width);
-    let h = sized(h).min(area.size.height);
+    // The question must also fit when the regular menu is vertical or has one small button.
+    let (w, h) = if opening == Opening::ConfirmShutdown {
+        (pixels(280), pixels(116))
+    } else {
+        (sized(w), sized(h))
+    };
+    let w = w.min(area.size.width);
+    let h = h.min(area.size.height);
     let dx = area.size.width - w;
     let dy = area.size.height - h;
     let pad = pixels(12);
@@ -232,9 +245,12 @@ pub async fn set_menu_settings(app: AppHandle, prefs: MenuPrefs) -> Result<MenuS
     if prefs != flyout.settings.menu {
         flyout.settings.set_menu(prefs)?;
         flyout.revision += 1;
+        if flyout.opening == Opening::ConfirmShutdown {
+            flyout.opening = Opening::Live;
+        }
         if let Some(window) = app.get_webview_window("flyout") {
             if window.is_visible().map_err(|e| e.to_string())? {
-                layout(&app, &window, &flyout.settings.menu)?;
+                layout(&app, &window, &flyout.settings.menu, flyout.opening)?;
             }
             window
                 .emit_to("flyout", "menu-changed", snapshot(&flyout))
@@ -249,7 +265,7 @@ fn show_flyout(app: &AppHandle, flyout: &mut Flyout, opening: Opening) -> Result
         Some(window) => window,
         None => create_flyout(app)?,
     };
-    layout(app, &window, &flyout.settings.menu)?;
+    layout(app, &window, &flyout.settings.menu, opening)?;
     flyout.revision += 1;
     flyout.opening = opening;
     window
@@ -271,6 +287,7 @@ pub async fn activate_action(
     window: WebviewWindow,
     action: PowerAction,
     revision: u64,
+    confirmed: Option<bool>,
 ) -> Result<(), String> {
     if window.label() != "flyout" {
         return Err("Only the power flyout can execute actions.".into());
@@ -289,36 +306,50 @@ pub async fn activate_action(
     {
         return Err("This action is hidden.".into());
     }
-    if matches!(action, PowerAction::Sleep | PowerAction::Hibernate) {
-        flyout.opening.activate(|| check_suspend_available(action))?;
-        let dismiss = async {
-            flyout.dismiss(&window).await?;
-            // In reuse mode the hide request is queued on the UI thread.
-            if flyout.settings.responsive() && window.is_visible().map_err(|e| e.to_string())? {
-                return Err("Could not hide the power menu before suspending.".into());
+    let opening = flyout.opening;
+    if matches!(action, PowerAction::Shutdown) {
+        match flyout
+            .opening
+            .shutdown_step(flyout.settings.menu.confirm, confirmed.unwrap_or(false))?
+        {
+            ShutdownStep::Ask => {
+                return show_flyout(window.app_handle(), &mut flyout, Opening::ConfirmShutdown);
             }
-            Ok(())
-        };
-        return match suspend_after_dismiss(dismiss, move || action.execute()).await {
-            Ok(()) => Ok(()),
-            Err(SuspendError::Dismiss(error)) => {
-                flyout.opening = Opening::Live;
-                Err(error)
-            }
-            Err(SuspendError::Suspend(error)) => {
-                // The originating webview may have been destroyed during dismissal.
-                #[cfg(windows)]
-                show_suspend_error(error.clone());
-                Err(error)
-            }
-        };
+            ShutdownStep::Execute => flyout.opening = Opening::Consumed,
+        }
+    } else if matches!(action, PowerAction::Sleep | PowerAction::Hibernate) {
+        flyout
+            .opening
+            .activate(|| check_suspend_available(action))?;
+    } else {
+        flyout.opening.activate(|| action.execute())?;
+        return flyout.dismiss(&window).await;
     }
-    flyout.opening.activate(|| action.execute())?;
-    flyout.dismiss(&window).await
+    let dismiss = async {
+        flyout.dismiss(&window).await?;
+        // In reuse mode the hide request is queued on the UI thread.
+        if flyout.settings.responsive() && window.is_visible().map_err(|e| e.to_string())? {
+            return Err("Could not dismiss the power menu.".into());
+        }
+        Ok(())
+    };
+    match execute_after_dismiss(dismiss, move || action.execute()).await {
+        Ok(()) => Ok(()),
+        Err(ActionError::Dismiss(error)) => {
+            flyout.opening = opening;
+            Err(error)
+        }
+        Err(ActionError::Execute(error)) => {
+            // The originating webview may have been destroyed during dismissal.
+            #[cfg(windows)]
+            show_action_error(error.clone());
+            Err(error)
+        }
+    }
 }
 
 #[cfg(windows)]
-fn show_suspend_error(error: String) {
+fn show_action_error(error: String) {
     use ::windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
     use ::windows::core::{HSTRING, w};
     tauri::async_runtime::spawn_blocking(move || unsafe {
@@ -331,20 +362,20 @@ fn show_suspend_error(error: String) {
     });
 }
 
-enum SuspendError {
+enum ActionError {
     Dismiss(String),
-    Suspend(String),
+    Execute(String),
 }
 
-async fn suspend_after_dismiss(
+async fn execute_after_dismiss(
     dismiss: impl Future<Output = Result<(), String>>,
-    suspend: impl FnOnce() -> Result<(), String> + Send + 'static,
-) -> Result<(), SuspendError> {
-    dismiss.await.map_err(SuspendError::Dismiss)?;
-    tauri::async_runtime::spawn_blocking(suspend)
+    execute: impl FnOnce() -> Result<(), String> + Send + 'static,
+) -> Result<(), ActionError> {
+    dismiss.await.map_err(ActionError::Dismiss)?;
+    tauri::async_runtime::spawn_blocking(execute)
         .await
-        .map_err(|e| SuspendError::Suspend(e.to_string()))?
-        .map_err(SuspendError::Suspend)
+        .map_err(|e| ActionError::Execute(e.to_string()))?
+        .map_err(ActionError::Execute)
 }
 
 pub async fn open_flyout(app: AppHandle) -> Result<(), String> {
@@ -421,10 +452,10 @@ mod tests {
     use std::sync::Arc;
 
     #[test]
-    fn suspend_waits_for_dismissal_and_surfaces_suspend_failure() {
+    fn action_waits_for_dismissal_and_surfaces_failure() {
         let dismissed = Arc::new(AtomicBool::new(false));
         let observed = dismissed.clone();
-        let result = tauri::async_runtime::block_on(suspend_after_dismiss(
+        let result = tauri::async_runtime::block_on(execute_after_dismiss(
             async {
                 dismissed.store(true, Ordering::SeqCst);
                 Ok(())
@@ -434,15 +465,15 @@ mod tests {
                 Err("mock suspend failure".into())
             },
         ));
-        assert!(matches!(result, Err(SuspendError::Suspend(e)) if e == "mock suspend failure"));
+        assert!(matches!(result, Err(ActionError::Execute(e)) if e == "mock suspend failure"));
     }
 
     #[test]
     fn failed_dismissal_skips_suspend() {
-        let result = tauri::async_runtime::block_on(suspend_after_dismiss(
+        let result = tauri::async_runtime::block_on(execute_after_dismiss(
             async { Err("mock dismissal failure".into()) },
             || panic!("suspend ran after dismissal failed"),
         ));
-        assert!(matches!(result, Err(SuspendError::Dismiss(e)) if e == "mock dismissal failure"));
+        assert!(matches!(result, Err(ActionError::Dismiss(e)) if e == "mock dismissal failure"));
     }
 }

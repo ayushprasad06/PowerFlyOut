@@ -1,11 +1,14 @@
 use serde::Deserialize;
 
 #[cfg(windows)]
+mod privilege;
+#[cfg(windows)]
 mod suspend;
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PowerAction {
+    Shutdown,
     Lock,
     SignOut,
     Sleep,
@@ -15,6 +18,7 @@ pub enum PowerAction {
 impl PowerAction {
     pub fn id(self) -> &'static str {
         match self {
+            Self::Shutdown => "shutdown",
             Self::Lock => "lock",
             Self::SignOut => "signout",
             Self::Sleep => "sleep",
@@ -24,6 +28,7 @@ impl PowerAction {
 
     pub fn execute(self) -> Result<(), String> {
         match self {
+            Self::Shutdown => shutdown(),
             Self::Lock => lock_session(),
             Self::SignOut => sign_out(),
             #[cfg(windows)]
@@ -43,6 +48,22 @@ pub fn check_suspend_available(action: PowerAction) -> Result<(), String> {
 }
 
 #[cfg(windows)]
+fn shutdown() -> Result<(), String> {
+    use ::windows::Win32::System::Shutdown::{
+        EWX_POWEROFF, ExitWindowsEx, SHTDN_REASON_FLAG_PLANNED,
+    };
+    let _privilege = privilege::ShutdownPrivilege::enable()
+        .map_err(|e| format!("Windows could not enable shutdown permission: {e}"))?;
+    unsafe { ExitWindowsEx(EWX_POWEROFF, SHTDN_REASON_FLAG_PLANNED) }
+        .map_err(|e| format!("Windows could not shut down this PC: {e}"))
+}
+
+#[cfg(not(windows))]
+fn shutdown() -> Result<(), String> {
+    Err("Shutting down requires Windows.".into())
+}
+
+#[cfg(windows)]
 fn lock_session() -> Result<(), String> {
     // User32 initiates a lock of the current interactive session. No elevation is required.
     unsafe { ::windows::Win32::System::Shutdown::LockWorkStation() }
@@ -57,7 +78,7 @@ fn lock_session() -> Result<(), String> {
 #[cfg(windows)]
 fn sign_out() -> Result<(), String> {
     use ::windows::Win32::System::Shutdown::{
-        ExitWindowsEx, EWX_LOGOFF, SHTDN_REASON_FLAG_PLANNED,
+        EWX_LOGOFF, ExitWindowsEx, SHTDN_REASON_FLAG_PLANNED,
     };
 
     // Use normal session shutdown so applications can respond to unsaved work.
@@ -74,10 +95,29 @@ fn sign_out() -> Result<(), String> {
 pub enum Opening {
     Preview,
     Live,
+    ConfirmShutdown,
     Consumed,
 }
 
+pub enum ShutdownStep {
+    Ask,
+    Execute,
+}
+
 impl Opening {
+    pub fn shutdown_step(
+        self,
+        confirmation_enabled: bool,
+        confirmed: bool,
+    ) -> Result<ShutdownStep, String> {
+        match (self, confirmation_enabled, confirmed) {
+            (Self::Live, true, false) => Ok(ShutdownStep::Ask),
+            (Self::Live, false, false) | (Self::ConfirmShutdown, true, true) => {
+                Ok(ShutdownStep::Execute)
+            }
+            _ => Err("This shutdown request is no longer active.".into()),
+        }
+    }
     // Called with the flyout mutex held, so only one request can consume a live opening.
     pub fn activate(&mut self, execute: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
         if *self != Self::Live {
@@ -92,6 +132,31 @@ impl Opening {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shutdown_requires_a_live_request_or_an_explicit_yes_in_the_prompt() {
+        assert!(matches!(
+            Opening::Live.shutdown_step(false, false),
+            Ok(ShutdownStep::Execute)
+        ));
+        assert!(matches!(
+            Opening::Live.shutdown_step(true, false),
+            Ok(ShutdownStep::Ask)
+        ));
+        assert!(matches!(
+            Opening::ConfirmShutdown.shutdown_step(true, true),
+            Ok(ShutdownStep::Execute)
+        ));
+        assert!(Opening::Live.shutdown_step(true, true).is_err());
+        assert!(Opening::ConfirmShutdown.shutdown_step(true, false).is_err());
+        for opening in [Opening::Preview, Opening::Consumed] {
+            for enabled in [true, false] {
+                for confirmed in [true, false] {
+                    assert!(opening.shutdown_step(enabled, confirmed).is_err());
+                }
+            }
+        }
+    }
 
     #[test]
     fn hibernate_button_selects_hibernate() {
