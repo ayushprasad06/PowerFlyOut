@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 uap10 rescap">
+  <Identity Name="Ayush.PowerFlyOutDemo" Publisher="CN=PowerFlyOut Local Demo" Version="0.1.0.4"
+    ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>PowerFlyOut</DisplayName>
+    <PublisherDisplayName>Ayush Prasad</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22621.0"
+      MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-US" />
+  </Resources>
+  <Applications>
+    <Application Id="Settings" uap10:Parameters="--settings" Executable="powerflyout.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="PowerFlyOut Settings" Description="PowerFlyOut local demo"
+        Square150x150Logo="Assets\Large.png" Square44x44Logo="Assets\Small.png"
+        BackgroundColor="transparent" />
+    </Application>
+    <Application Id="App" Executable="powerflyout.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="PowerFlyOut" Description="PowerFlyOut local demo"
+        Square150x150Logo="Assets\Large.png" Square44x44Logo="Assets\Small.png"
+        BackgroundColor="transparent" />
+      <Extensions>
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="powerflyout-demo" />
+        </uap:Extension>
+        <uap3:Extension Category="windows.appExtension">
+          <uap3:AppExtension Name="com.microsoft.windows.copilotkeyprovider" Id="PowerFlyOut"
+            DisplayName="PowerFlyOut" Description="Open PowerFlyOut" PublicFolder="Public">
+            <uap3:Properties>
+              <SingleTap>powerflyout-demo://flyout/</SingleTap>
+              <PressAndHoldStart>powerflyout-demo://flyout/</PressAndHoldStart>
+              <PressAndHoldStop>powerflyout-demo://release/</PressAndHoldStop>
+            </uap3:Properties>
+          </uap3:AppExtension>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
