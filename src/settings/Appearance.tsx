@@ -1,0 +1,70 @@
+import { Blend, Check, Monitor, Moon, Sparkles, Sun, Type } from "lucide-react";
+import { Row, Switch } from "./Controls";
+import { MenuPreview } from "./MenuPreview";
+import type { PageProps } from "./preferences";
+
+const themes = [
+  { name: "Light", icon: Sun },
+  { name: "Dark", icon: Moon },
+  { name: "System", icon: Monitor },
+] as const;
+
+export function Appearance({ prefs, update }: PageProps) {
+  return (
+    <>
+      <h2>Theme</h2>
+      <div className="theme-grid" role="group" aria-label="Theme">
+        {themes.map(({ name, icon: Icon }) => (
+          <button
+            key={name}
+            className="theme-card"
+            aria-pressed={prefs.theme === name}
+            onClick={() => update({ theme: name })}
+          >
+            <span aria-hidden="true" className={"theme-art " + name.toLowerCase()}>
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="theme-name">
+              <Icon size={14} />
+              {name}
+              {prefs.theme === name && <Check size={15} />}
+            </span>
+          </button>
+        ))}
+      </div>
+      <h2>Menu appearance</h2>
+      <div className="row-group">
+        <Row icon={Blend} label="Transparency">
+          <div className="range-wrap">
+            <input
+              type="range"
+              min="0"
+              max="100"
+              aria-label="Transparency"
+              value={prefs.transparency}
+              onChange={(e) => update({ transparency: Number(e.target.value) })}
+            />
+            <output>{prefs.transparency}%</output>
+          </div>
+        </Row>
+        <Row icon={Type} label="Show button labels">
+          <Switch
+            label="Show button labels"
+            on={prefs.labels}
+            change={(labels) => update({ labels })}
+          />
+        </Row>
+        <Row icon={Sparkles} label="Animations">
+          <Switch
+            label="Animations"
+            on={prefs.animations}
+            change={(animations) => update({ animations })}
+          />
+        </Row>
+      </div>
+      <MenuPreview prefs={prefs} />
+    </>
+  );
+}
