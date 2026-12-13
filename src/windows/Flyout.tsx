@@ -36,30 +36,30 @@ function Buttons({ prefs, preview, revision, confirming }: MenuSnapshot) {
       setError(String(reason));
     });
   }
+  function navigateConfirmation(event: KeyboardEvent) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      cancelShutdown();
+      return;
+    }
+    if (!["Tab", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    event.preventDefault();
+    const buttons = event.currentTarget.querySelectorAll("button");
+    const next = document.activeElement === buttons[0] ? 1 : 0;
+    buttons[next]?.focus();
+  }
   function navigate(event: KeyboardEvent) {
     if (event.repeat && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       return;
     }
     if (error) return;
-    if (confirming) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        cancelShutdown();
-      } else if (["Tab", "ArrowLeft", "ArrowRight"].includes(event.key)) {
-        event.preventDefault();
-        const buttons = group.current?.querySelectorAll("button");
-        if (buttons) buttons[document.activeElement === buttons[0] ? 1 : 0]?.focus();
-      }
-      return;
-    }
-    const step = ["ArrowDown", "ArrowRight"].includes(event.key)
-      ? 1
-      : ["ArrowUp", "ArrowLeft"].includes(event.key)
-        ? -1
-        : 0;
-    if (!step) return;
+    if (confirming) return navigateConfirmation(event);
+    let step: number;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") step = 1;
+    else if (event.key === "ArrowUp" || event.key === "ArrowLeft") step = -1;
+    else return;
     event.preventDefault();
     const next = (items.indexOf(selected) + step + items.length) % items.length;
     group.current?.querySelectorAll("button")[next]?.focus();

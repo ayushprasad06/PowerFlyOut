@@ -53,12 +53,13 @@ impl ShutdownPrivilege {
 
 impl Drop for ShutdownPrivilege {
     fn drop(&mut self) {
-        if self.previous.PrivilegeCount != 0 {
-            if let Err(error) = unsafe {
-                AdjustTokenPrivileges(*self.token, false, Some(&self.previous), 0, None, None)
-            } {
-                eprintln!("Could not restore the Windows shutdown privilege: {error}");
-            }
+        if self.previous.PrivilegeCount == 0 {
+            return;
+        }
+        if let Err(error) = unsafe {
+            AdjustTokenPrivileges(*self.token, false, Some(&self.previous), 0, None, None)
+        } {
+            eprintln!("Could not restore the Windows shutdown privilege: {error}");
         }
     }
 }

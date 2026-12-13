@@ -60,21 +60,27 @@ const pages = [
   { name: "About", icon: Info, description: "Application information and project links." },
 ] as const;
 type Page = (typeof pages)[number]["name"];
+const defaultMenu = menuFields(defaults);
+
 export default function Settings() {
   const [page, setPage] = useState<Page>("General");
   const [prefs, setPrefs] = useState(defaults);
   const [loaded, setLoaded] = useState(false);
-  const draft = useRef(defaults);
-  const saved = useRef(menuFields(defaults));
-  const pending = useRef(Promise.resolve());
-  const sequence = useRef(0);
+  const latestPrefs = useRef(defaults);
+  const savedMenu = useRef(defaultMenu);
+  const pendingSave = useRef(Promise.resolve());
+  const saveRevision = useRef(0);
   const [responsive, setResponsive] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dialogError, setDialogError] = useState("");
-  const [dialog, showDialog] = useState<"reset" | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
   const content = useRef<HTMLElement>(null);
   const current = pages.find((item) => item.name === page)!;
+  function applyPreferences(changes: Partial<Preferences>) {
+    latestPrefs.current = { ...latestPrefs.current, ...changes };
+    setPrefs(latestPrefs.current);
+  }
   useEffect(() => {
     let active = true;
     const settingsWindow = getCurrentWindow();
@@ -87,9 +93,8 @@ export default function Settings() {
     getMenuSettings()
       .then(({ prefs: menu }) => {
         if (!active) return;
-        saved.current = menu;
-        draft.current = { ...draft.current, ...menu };
-        setPrefs(draft.current);
+        savedMenu.current = menu;
+        applyPreferences(menu);
         setLoaded(true);
       })
       .catch((reason) => {
@@ -110,26 +115,24 @@ export default function Settings() {
     content.current?.scrollTo(0, 0);
   }, [page]);
   function update(changes: Partial<Preferences>) {
-    draft.current = { ...draft.current, ...changes };
-    setPrefs(draft.current);
-    if (!Object.keys(changes).some((key) => key in saved.current)) return;
-    const menu = menuFields(draft.current);
-    const ticket = ++sequence.current;
-    pending.current = pending.current.then(async () => {
-      if (ticket !== sequence.current) return;
+    applyPreferences(changes);
+    if (!Object.keys(changes).some((key) => key in savedMenu.current)) return;
+    const menu = menuFields(latestPrefs.current);
+    const revision = ++saveRevision.current;
+    pendingSave.current = pendingSave.current.then(async () => {
+      if (revision !== saveRevision.current) return;
       try {
-        saved.current = (await setMenuSettings(menu)).prefs;
+        savedMenu.current = (await setMenuSettings(menu)).prefs;
         setError("");
       } catch (reason) {
         setError(String(reason));
         // A native window update can fail after the preference was saved.
-        saved.current = await getMenuSettings()
+        savedMenu.current = await getMenuSettings()
           .then((s) => s.prefs)
-          .catch(() => saved.current);
+          .catch(() => savedMenu.current);
       }
-      if (ticket === sequence.current) {
-        draft.current = { ...draft.current, ...saved.current };
-        setPrefs(draft.current);
+      if (revision === saveRevision.current) {
+        applyPreferences(savedMenu.current);
       }
     });
   }
@@ -154,7 +157,15 @@ export default function Settings() {
     }
     update(defaults);
     setError("");
-    showDialog(null);
+    setResetOpen(false);
+  }
+  async function previewMenu() {
+    try {
+      await pendingSave.current;
+      await invoke("preview_flyout");
+    } catch (reason) {
+      setError(String(reason));
+    }
   }
   const props = { prefs, update };
   return (
@@ -183,11 +194,7 @@ export default function Settings() {
             className="nav-item"
             aria-label="Preview Power Menu"
             title="Preview Power Menu"
-            onClick={() => {
-              void pending.current
-                .then(() => invoke("preview_flyout"))
-                .catch((reason) => setError(String(reason)));
-            }}
+            onClick={previewMenu}
           >
             <PanelTopOpen size={16} />
             <span>Preview Power Menu</span>
@@ -217,7 +224,7 @@ export default function Settings() {
                 {...props}
                 reset={() => {
                   setDialogError("");
-                  showDialog("reset");
+                  setResetOpen(true);
                 }}
               />
             )}
@@ -265,11 +272,11 @@ export default function Settings() {
           {error && <p role="alert">{error}</p>}
         </main>
       </div>
-      {dialog === "reset" && (
+      {resetOpen && (
         <Dialog
           title="Reset all settings?"
           close={() => {
-            if (!busy) showDialog(null);
+            if (!busy) setResetOpen(false);
           }}
         >
           <p>
@@ -277,7 +284,7 @@ export default function Settings() {
           </p>
           {dialogError && <p role="alert">{dialogError}</p>}
           <div className="dialog-actions">
-            <button className="fl-btn" autoFocus disabled={busy} onClick={() => showDialog(null)}>
+            <button className="fl-btn" autoFocus disabled={busy} onClick={() => setResetOpen(false)}>
               Cancel
             </button>
             <button className="preview-btn" disabled={busy} onClick={() => void reset()}>

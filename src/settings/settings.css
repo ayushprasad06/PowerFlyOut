@@ -816,9 +816,6 @@
 .fl-dialog p {
   font-size: 13px;
 }
-.fl-dialog .preview-frame + p {
-  margin-top: 10px;
-}
 .dialog-actions {
   display: flex;
   justify-content: end;

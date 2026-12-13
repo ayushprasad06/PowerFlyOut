@@ -120,11 +120,16 @@ impl Opening {
             _ => Err("This shutdown request is no longer active.".into()),
         }
     }
-    // Called with the flyout mutex held, so only one request can consume a live opening.
-    pub fn activate(&mut self, execute: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
-        if *self != Self::Live {
+    pub fn require_live(self) -> Result<(), String> {
+        if self != Self::Live {
             return Err("This opening cannot execute a power action.".into());
         }
+        Ok(())
+    }
+
+    // The flyout mutex keeps the opening exclusive through the native call.
+    pub fn activate(&mut self, execute: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+        self.require_live()?;
         execute()?;
         *self = Self::Consumed;
         Ok(())

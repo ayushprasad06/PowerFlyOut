@@ -30,10 +30,11 @@ pub fn setup_flyout(app: &AppHandle, settings: Settings) {
         tauri::async_runtime::spawn(async move {
             let state = app.state::<Mutex<Flyout>>();
             let mut flyout = state.lock().await;
-            if flyout.settings.responsive() {
-                if let Err(error) = flyout.prepare(&app, true).await {
-                    eprintln!("Failed to prepare flyout: {error}");
-                }
+            if !flyout.settings.responsive() {
+                return;
+            }
+            if let Err(error) = flyout.prepare(&app, true).await {
+                eprintln!("Failed to prepare flyout: {error}");
             }
         });
     }
@@ -145,12 +146,13 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
             let state = target.state::<Mutex<Flyout>>();
             let mut flyout = state.lock().await;
             // Ignore late events for a hidden/destroyed window or one that regained focus.
-            if target.is_visible().unwrap_or(false)
-                && !(on_blur && target.is_focused().unwrap_or(false))
+            if !target.is_visible().unwrap_or(false)
+                || (on_blur && target.is_focused().unwrap_or(false))
             {
-                if let Err(error) = flyout.dismiss(&target).await {
-                    eprintln!("Failed to dismiss flyout: {error}");
-                }
+                return;
+            }
+            if let Err(error) = flyout.dismiss(&target).await {
+                eprintln!("Failed to dismiss flyout: {error}");
             }
         });
     });
@@ -242,22 +244,24 @@ pub async fn get_menu_settings(app: AppHandle) -> Result<MenuSnapshot, String> {
 pub async fn set_menu_settings(app: AppHandle, prefs: MenuPrefs) -> Result<MenuSnapshot, String> {
     let state = app.state::<Mutex<Flyout>>();
     let mut flyout = state.lock().await;
-    if prefs != flyout.settings.menu {
-        flyout.settings.set_menu(prefs)?;
-        flyout.revision += 1;
-        if flyout.opening == Opening::ConfirmShutdown {
-            flyout.opening = Opening::Live;
-        }
-        if let Some(window) = app.get_webview_window("flyout") {
-            if window.is_visible().map_err(|e| e.to_string())? {
-                layout(&app, &window, &flyout.settings.menu, flyout.opening)?;
-            }
-            window
-                .emit_to("flyout", "menu-changed", snapshot(&flyout))
-                .map_err(|e| e.to_string())?;
-        }
+    if prefs == flyout.settings.menu {
+        return Ok(snapshot(&flyout));
     }
-    Ok(snapshot(&flyout))
+    flyout.settings.set_menu(prefs)?;
+    flyout.revision += 1;
+    if flyout.opening == Opening::ConfirmShutdown {
+        flyout.opening = Opening::Live;
+    }
+    let updated = snapshot(&flyout);
+    if let Some(window) = app.get_webview_window("flyout") {
+        if window.is_visible().map_err(|e| e.to_string())? {
+            layout(&app, &window, &updated.prefs, flyout.opening)?;
+        }
+        window
+            .emit_to("flyout", "menu-changed", &updated)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(updated)
 }
 
 fn show_flyout(app: &AppHandle, flyout: &mut Flyout, opening: Opening) -> Result<(), String> {
@@ -308,24 +312,24 @@ pub async fn activate_action(
     }
     let opening = flyout.opening;
     match action {
-        PowerAction::Shutdown => match flyout
-            .opening
-            .shutdown_step(flyout.settings.menu.confirm, confirmed.unwrap_or(false))?
-        {
-            ShutdownStep::Ask => {
+        PowerAction::Shutdown => {
+            let step =
+                opening.shutdown_step(flyout.settings.menu.confirm, confirmed.unwrap_or(false))?;
+            if matches!(step, ShutdownStep::Ask) {
                 return show_flyout(window.app_handle(), &mut flyout, Opening::ConfirmShutdown);
             }
-            ShutdownStep::Execute => flyout.opening = Opening::Consumed,
-        },
-        PowerAction::Restart => flyout.opening.activate(|| Ok(()))?,
-        PowerAction::Sleep | PowerAction::Hibernate => flyout
-            .opening
-            .activate(|| check_suspend_available(action))?,
+        }
+        PowerAction::Restart => opening.require_live()?,
+        PowerAction::Sleep | PowerAction::Hibernate => {
+            opening.require_live()?;
+            check_suspend_available(action)?;
+        }
         PowerAction::Lock | PowerAction::SignOut => {
             flyout.opening.activate(|| action.execute())?;
             return flyout.dismiss(&window).await;
         }
     }
+    flyout.opening = Opening::Consumed;
     let dismiss = async {
         flyout.dismiss(&window).await?;
         // In reuse mode the hide request is queued on the UI thread.
@@ -388,12 +392,12 @@ pub async fn open_flyout(app: AppHandle) -> Result<(), String> {
 pub async fn toggle_flyout(app: AppHandle) -> Result<(), String> {
     let state = app.state::<Mutex<Flyout>>();
     let mut flyout = state.lock().await;
-    if let Some(window) = app.get_webview_window("flyout") {
-        if window.is_visible().map_err(|e| e.to_string())? {
-            return flyout.dismiss(&window).await;
+    match app.get_webview_window("flyout") {
+        Some(window) if window.is_visible().map_err(|e| e.to_string())? => {
+            flyout.dismiss(&window).await
         }
+        _ => show_flyout(&app, &mut flyout, Opening::Live),
     }
-    show_flyout(&app, &mut flyout, Opening::Live)
 }
 
 #[tauri::command]
