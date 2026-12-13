@@ -20,11 +20,10 @@ function Buttons({ prefs, preview, revision }: MenuSnapshot) {
   }, [error]);
   async function activate(id: Action) {
     select(id);
-    if (preview || pending.current || (id !== "lock" && id !== "signout")) return;
+    if (preview || pending.current || !["lock", "signout", "sleep", "hibernate"].includes(id)) return;
     pending.current = true;
     try {
       await invoke("activate_action", { action: id, revision });
-      // Dismissal follows success. A new opening mounts fresh controls.
     } catch (reason) {
       setError(String(reason));
     }
