@@ -1,10 +1,14 @@
 use serde::Deserialize;
 
+#[cfg(windows)]
+mod sleep;
+
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PowerAction {
     Lock,
     SignOut,
+    Sleep,
 }
 
 impl PowerAction {
@@ -12,6 +16,7 @@ impl PowerAction {
         match self {
             Self::Lock => "lock",
             Self::SignOut => "signout",
+            Self::Sleep => "sleep",
         }
     }
 
@@ -19,8 +24,20 @@ impl PowerAction {
         match self {
             Self::Lock => lock_session(),
             Self::SignOut => sign_out(),
+            #[cfg(windows)]
+            Self::Sleep => sleep::suspend(),
+            #[cfg(not(windows))]
+            Self::Sleep => Err("Sleep requires Windows.".into()),
         }
     }
+}
+
+#[cfg(windows)]
+pub use sleep::check_available as check_sleep_available;
+
+#[cfg(not(windows))]
+pub fn check_sleep_available() -> Result<(), String> {
+    Err("Sleep requires Windows.".into())
 }
 
 #[cfg(windows)]
