@@ -4,18 +4,21 @@ use serde::Deserialize;
 #[serde(rename_all = "lowercase")]
 pub enum PowerAction {
     Lock,
+    SignOut,
 }
 
 impl PowerAction {
     pub fn id(self) -> &'static str {
         match self {
             Self::Lock => "lock",
+            Self::SignOut => "signout",
         }
     }
 
     pub fn execute(self) -> Result<(), String> {
         match self {
             Self::Lock => lock_session(),
+            Self::SignOut => sign_out(),
         }
     }
 }
@@ -30,6 +33,22 @@ fn lock_session() -> Result<(), String> {
 #[cfg(not(windows))]
 fn lock_session() -> Result<(), String> {
     Err("Session locking requires Windows.".into())
+}
+
+#[cfg(windows)]
+fn sign_out() -> Result<(), String> {
+    use ::windows::Win32::System::Shutdown::{
+        ExitWindowsEx, EWX_LOGOFF, SHTDN_REASON_FLAG_PLANNED,
+    };
+
+    // Use normal session shutdown so applications can respond to unsaved work.
+    unsafe { ExitWindowsEx(EWX_LOGOFF, SHTDN_REASON_FLAG_PLANNED) }
+        .map_err(|e| format!("Windows could not sign you out: {e}"))
+}
+
+#[cfg(not(windows))]
+fn sign_out() -> Result<(), String> {
+    Err("Signing out requires Windows.".into())
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -54,6 +73,21 @@ impl Opening {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn signout_button_id_dispatches_once() {
+        let action: PowerAction = serde_json::from_str(r#""signout""#).unwrap();
+        assert!(matches!(action, PowerAction::SignOut));
+        let mut opening = Opening::Live;
+        let mut calls = Vec::new();
+        let mut record = || {
+            calls.push(action.id());
+            Ok(())
+        };
+        assert!(opening.activate(&mut record).is_ok());
+        assert!(opening.activate(record).is_err());
+        assert_eq!(calls, ["signout"]);
+    }
 
     #[test]
     fn preview_and_duplicate_requests_never_reach_the_handler() {
