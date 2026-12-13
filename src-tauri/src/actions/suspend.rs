@@ -1,15 +1,10 @@
-use super::PowerAction;
-use windows::Win32::Foundation::{ERROR_NOT_ALL_ASSIGNED, GetLastError, HANDLE};
-use windows::Win32::Security::{
-    AdjustTokenPrivileges, LUID_AND_ATTRIBUTES, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED,
-    SE_SHUTDOWN_NAME, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY,
-};
+use super::{PowerAction, privilege::ShutdownPrivilege};
 use windows::Win32::System::Power::{
     GetPwrCapabilities, SYSTEM_POWER_CAPABILITIES, SetSuspendState,
 };
 use windows::Win32::System::SystemServices::HIBERFILE_TYPE_FULL;
-use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
-use windows::core::{Error, Owned};
+
+use windows::core::Error;
 
 fn supports_sleep(caps: &SYSTEM_POWER_CAPABILITIES) -> bool {
     caps.SystemS1 || caps.SystemS2 || caps.SystemS3 || caps.AoAc
@@ -36,63 +31,6 @@ pub fn check_available(action: PowerAction) -> Result<(), String> {
             Err("Hibernate is disabled or unsupported on this PC.".into())
         }
         _ => Ok(()),
-    }
-}
-
-// Restore the token exactly as it was, including when the suspend request fails.
-struct ShutdownPrivilege {
-    token: Owned<HANDLE>,
-    previous: TOKEN_PRIVILEGES,
-}
-
-impl ShutdownPrivilege {
-    fn enable() -> windows::core::Result<Self> {
-        let mut token = Owned::default();
-        let mut luid = Default::default();
-        unsafe {
-            OpenProcessToken(
-                GetCurrentProcess(),
-                TOKEN_QUERY | TOKEN_ADJUST_PRIVILEGES,
-                &mut *token,
-            )?;
-            LookupPrivilegeValueW(None, SE_SHUTDOWN_NAME, &mut luid)?;
-        }
-        let requested = TOKEN_PRIVILEGES {
-            PrivilegeCount: 1,
-            Privileges: [LUID_AND_ATTRIBUTES {
-                Luid: luid,
-                Attributes: SE_PRIVILEGE_ENABLED,
-            }],
-        };
-        let mut previous = TOKEN_PRIVILEGES::default();
-        let mut length = 0;
-        unsafe {
-            AdjustTokenPrivileges(
-                *token,
-                false,
-                Some(&requested),
-                size_of::<TOKEN_PRIVILEGES>() as u32,
-                Some(&mut previous),
-                Some(&mut length),
-            )?;
-            // Windows can report success even when the account lacks the requested right.
-            if GetLastError() == ERROR_NOT_ALL_ASSIGNED {
-                return Err(Error::from_hresult(ERROR_NOT_ALL_ASSIGNED.to_hresult()));
-            }
-        }
-        Ok(Self { token, previous })
-    }
-}
-
-impl Drop for ShutdownPrivilege {
-    fn drop(&mut self) {
-        if self.previous.PrivilegeCount != 0 {
-            if let Err(error) = unsafe {
-                AdjustTokenPrivileges(*self.token, false, Some(&self.previous), 0, None, None)
-            } {
-                eprintln!("Could not restore the Windows shutdown privilege: {error}");
-            }
-        }
     }
 }
 
