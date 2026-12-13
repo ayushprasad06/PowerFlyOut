@@ -31,3 +31,19 @@ src-tauri/gen/
 
 .DS_Store
 Thumbs.db
+
+# MSIX packaging artifacts
+*.msix
+*.msixbundle
+*.appx
+*.appxbundle
+
+# Signing certificates and private keys
+*.pfx
+*.p12
+*.cer
+*.pem
+*.key
+
+# Windows executables
+*.exe
