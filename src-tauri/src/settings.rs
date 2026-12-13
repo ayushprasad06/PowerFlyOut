@@ -1,84 +1,242 @@
 use serde::{Deserialize, Serialize};
-use std::fs;
-use std::io::ErrorKind;
+use serde_json::{Map, Value, json};
+use std::{fs, io::ErrorKind, path::PathBuf};
 use tauri::{AppHandle, Manager};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Settings {
+const ACTIONS: [&str; 6] = [
+    "shutdown",
+    "restart",
+    "sleep",
+    "hibernate",
+    "lock",
+    "signout",
+];
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct MenuPrefs {
     pub theme: String,
-    pub shortcut: String,
-    pub default_action: String,
-    pub extra_responsiveness: bool,
-    pub launch_at_startup: bool,
-    pub confirm_shutdown: bool,
-    pub flyout_position: String,
-    pub show_labels: bool,
+    pub transparency: u8,
+    #[serde(default = "medium_size")]
+    pub size: u8,
+    pub labels: bool,
+    pub animations: bool,
+    pub position: String,
+    pub order: Vec<String>,
+    pub visible: Vec<String>,
+    pub highlighted: String,
 }
 
-impl Default for Settings {
-    fn default() -> Self {
+fn medium_size() -> u8 {
+    100
+}
+
+fn action_list(value: Option<&Value>, fallback: &[&str]) -> Vec<String> {
+    let mut result = Vec::new();
+    if let Some(items) = value.and_then(Value::as_array) {
+        for id in items.iter().filter_map(Value::as_str) {
+            if ACTIONS.contains(&id) && !result.iter().any(|s| s == id) {
+                result.push(id.to_owned());
+            }
+        }
+    }
+    if result.is_empty() {
+        result.extend(fallback.iter().map(|id| id.to_string()));
+    }
+    result
+}
+
+impl MenuPrefs {
+    pub fn read(fields: &Map<String, Value>) -> Self {
+        let choice = |key: &str, options: &[&str], default: &str| {
+            let value = fields.get(key).and_then(Value::as_str).unwrap_or(default);
+            options
+                .iter()
+                .find(|s| s.eq_ignore_ascii_case(value))
+                .copied()
+                .unwrap_or(default)
+                .to_owned()
+        };
+        let mut order = action_list(fields.get("actionOrder"), &ACTIONS);
+        for id in ACTIONS {
+            if !order.iter().any(|s| s == id) {
+                order.push(id.into());
+            }
+        }
+        let visible = action_list(fields.get("visibleActions"), &ACTIONS[..5]);
+        let mut highlighted = choice("defaultAction", &ACTIONS, "sleep");
+        if !visible.contains(&highlighted) {
+            highlighted = order
+                .iter()
+                .find(|id| visible.contains(id))
+                .unwrap()
+                .clone();
+        }
         Self {
-            theme: "system".to_string(),
-            shortcut: "Ctrl+Alt+P".to_string(),
-            default_action: "lock".to_string(),
-            extra_responsiveness: false,
-            launch_at_startup: false,
-            confirm_shutdown: true,
-            flyout_position: "center".to_string(),
-            show_labels: false,
+            size: fields
+                .get("powerMenuSize")
+                .and_then(Value::as_u64)
+                .filter(|v| [70, 85, 100, 120, 140].contains(v))
+                .unwrap_or(100) as u8,
+            theme: choice("theme", &["System", "Light", "Dark"], "System"),
+            position: choice(
+                "flyoutPosition",
+                &["Top", "Center", "Bottom", "Left", "Right"],
+                "Center",
+            ),
+            transparency: fields
+                .get("transparency")
+                .and_then(Value::as_i64)
+                .unwrap_or(15)
+                .clamp(0, 100) as u8,
+            labels: fields
+                .get("showLabels")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            animations: fields
+                .get("animations")
+                .and_then(Value::as_bool)
+                .unwrap_or(true),
+            order,
+            visible,
+            highlighted,
+        }
+    }
+
+    fn write(&self, fields: &mut Map<String, Value>) {
+        for (key, value) in [
+            ("theme", json!(self.theme.to_lowercase())),
+            ("flyoutPosition", json!(self.position.to_lowercase())),
+            ("actionOrder", json!(self.order)),
+            ("visibleActions", json!(self.visible)),
+            ("defaultAction", json!(self.highlighted)),
+            ("showLabels", json!(self.labels)),
+            ("transparency", json!(self.transparency)),
+            ("powerMenuSize", json!(self.size)),
+            ("animations", json!(self.animations)),
+        ] {
+            fields.insert(key.into(), value);
         }
     }
 }
 
-pub fn load_settings(app: &AppHandle) -> Result<Settings, String> {
-    let config_dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|error| error.to_string())?;
+pub struct Settings {
+    path: PathBuf,
+    fields: Map<String, Value>,
+    pub menu: MenuPrefs,
+}
 
-    fs::create_dir_all(&config_dir).map_err(|error| error.to_string())?;
-
-    let file_path = config_dir.join("settings.json");
-
-    println!("Settings path: {}", file_path.display());
-
-    match fs::read_to_string(&file_path) {
-        Ok(data) => {
-            println!("Loading existing settings");
-
-            serde_json::from_str(&data).map_err(|error| error.to_string())
+impl Settings {
+    pub fn load(app: &AppHandle) -> Result<Self, Box<dyn std::error::Error>> {
+        let dir = app.path().app_config_dir()?;
+        fs::create_dir_all(&dir)?;
+        let path = dir.join("settings.json");
+        let fields = match fs::read(&path) {
+            Ok(bytes) => match serde_json::from_slice::<Map<String, Value>>(&bytes) {
+                Ok(fields) => fields,
+                Err(_) => {
+                    // Retain the malformed document before restoring defaults.
+                    let stamp = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)?
+                        .as_nanos();
+                    fs::rename(&path, dir.join(format!("settings.invalid-{stamp}.json")))?;
+                    Map::new()
+                }
+            },
+            Err(e) if e.kind() == ErrorKind::NotFound => Map::new(),
+            Err(e) => return Err(e.into()),
+        };
+        let menu = MenuPrefs::read(&fields);
+        let mut store = Self { path, fields, menu };
+        if !store.path.exists() {
+            let mut fields = store.fields.clone();
+            store.menu.write(&mut fields);
+            fields.insert("extraResponsiveness".into(), json!(false));
+            fields.insert("shortcut".into(), json!("Ctrl+Alt+P"));
+            fields.insert("launchAtStartup".into(), json!(false));
+            fields.insert("confirmShutdown".into(), json!(true));
+            store.commit(fields)?;
         }
+        Ok(store)
+    }
 
-        Err(error) if error.kind() == ErrorKind::NotFound => {
-            println!("Creating default settings");
+    pub fn responsive(&self) -> bool {
+        self.fields
+            .get("extraResponsiveness")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
 
-            let settings = Settings::default();
+    fn commit(&mut self, fields: Map<String, Value>) -> Result<(), String> {
+        let tmp = self.path.with_extension("json.tmp");
+        let bytes = serde_json::to_vec_pretty(&fields).map_err(|e| e.to_string())?;
+        fs::write(&tmp, bytes)
+            .and_then(|_| fs::rename(tmp, &self.path))
+            .map_err(|e| e.to_string())?;
+        self.fields = fields;
+        Ok(())
+    }
 
-            let json =
-                serde_json::to_string_pretty(&settings).map_err(|error| error.to_string())?;
-
-            fs::write(&file_path, json).map_err(|error| error.to_string())?;
-
-            Ok(settings)
+    pub fn set_menu(&mut self, menu: MenuPrefs) -> Result<(), String> {
+        if !menu.visible.iter().any(|id| ACTIONS.contains(&id.as_str())) {
+            return Err("Keep at least one power action visible.".into());
         }
+        let mut fields = self.fields.clone();
+        menu.write(&mut fields);
+        let normalized = MenuPrefs::read(&fields);
+        normalized.write(&mut fields);
+        self.commit(fields)?;
+        self.menu = normalized;
+        Ok(())
+    }
 
-        Err(error) => Err(error.to_string()),
+    pub fn set_responsive(&mut self, enabled: bool) -> Result<(), String> {
+        let mut fields = self.fields.clone();
+        fields.insert("extraResponsiveness".into(), json!(enabled));
+        self.commit(fields)
     }
 }
-// Merge just this preference so other settings and unknown JSON fields survive a save.
-pub fn save_extra_responsiveness(app: &AppHandle, enabled: bool) -> Result<(), String> {
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    let path = dir.join("settings.json");
-    let mut values = match fs::read(&path) {
-        Ok(bytes) => serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(&bytes)
-            .map_err(|e| format!("Could not read settings.json: {e}"))?,
-        Err(error) if error.kind() == ErrorKind::NotFound => serde_json::Map::new(),
-        Err(error) => return Err(error.to_string()),
-    };
-    values.insert("extraResponsiveness".into(), enabled.into());
-    let json = serde_json::to_vec_pretty(&values).map_err(|e| e.to_string())?;
-    let temporary = dir.join("settings.json.tmp");
-    fs::write(&temporary, json).map_err(|e| e.to_string())?;
-    fs::rename(temporary, path).map_err(|e| e.to_string())
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_fields_keep_valid_selection_and_settings() {
+        let mut fields = json!({"defaultAction":"lock","theme":"dark","customField":17})
+            .as_object()
+            .unwrap()
+            .clone();
+        let prefs = MenuPrefs::read(&fields);
+        assert_eq!(prefs.visible, ACTIONS[..5]);
+        assert_eq!(prefs.highlighted, "lock");
+        assert_eq!(prefs.theme, "Dark");
+        prefs.write(&mut fields);
+        assert_eq!(fields["customField"], 17);
+        assert_eq!(MenuPrefs::read(&fields), prefs);
+    }
+
+    #[test]
+    fn damaged_lists_are_repaired_in_user_order() {
+        let fields = json!({"actionOrder":["lock","restart","lock","unknown"],
+            "visibleActions":["restart","lock"],"defaultAction":"sleep","transparency":130});
+        let prefs = MenuPrefs::read(fields.as_object().unwrap());
+        assert_eq!(
+            prefs.order,
+            [
+                "lock",
+                "restart",
+                "shutdown",
+                "sleep",
+                "hibernate",
+                "signout"
+            ]
+        );
+        assert_eq!(prefs.highlighted, "lock");
+        assert_eq!(prefs.transparency, 100);
+        let empty = json!({"visibleActions":[null,"missing"]});
+        assert_eq!(
+            MenuPrefs::read(empty.as_object().unwrap()).visible,
+            ACTIONS[..5]
+        );
+    }
 }

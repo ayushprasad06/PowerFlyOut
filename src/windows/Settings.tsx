@@ -4,7 +4,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Activity,
   Check,
-  ExternalLink,
   Gauge,
   Info,
   Keyboard,
@@ -14,12 +13,18 @@ import {
   PanelTopOpen,
   Settings2,
 } from "lucide-react";
-import { getExtraResponsiveness, setExtraResponsiveness } from "../services/settings";
+import {
+  getExtraResponsiveness,
+  setExtraResponsiveness,
+  getMenuSettings,
+  setMenuSettings,
+  menuFields,
+} from "../services/settings";
 import { General, About } from "../settings/GeneralAndAbout";
 import { repository } from "../settings/project";
 import { Appearance } from "../settings/Appearance";
 import { Dialog, Row, Switch } from "../settings/Controls";
-import { MenuPreview } from "../settings/MenuPreview";
+
 import { PowerMenu } from "../settings/PowerMenu";
 import { Shortcuts } from "../settings/Shortcuts";
 import { TitleBar } from "../settings/TitleBar";
@@ -58,11 +63,16 @@ type Page = (typeof pages)[number]["name"];
 export default function Settings() {
   const [page, setPage] = useState<Page>("General");
   const [prefs, setPrefs] = useState(defaults);
+  const [loaded, setLoaded] = useState(false);
+  const draft = useRef(defaults);
+  const saved = useRef(menuFields(defaults));
+  const pending = useRef(Promise.resolve());
+  const sequence = useRef(0);
   const [responsive, setResponsive] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dialogError, setDialogError] = useState("");
-  const [dialog, showDialog] = useState<"reset" | "preview" | null>(null);
+  const [dialog, showDialog] = useState<"reset" | null>(null);
   const content = useRef<HTMLElement>(null);
   const current = pages.find((item) => item.name === page)!;
   useEffect(() => {
@@ -74,6 +84,17 @@ export default function Settings() {
         if (active) return settingsWindow.setFocus();
       })
       .catch(console.error);
+    getMenuSettings()
+      .then(({ prefs: menu }) => {
+        if (!active) return;
+        saved.current = menu;
+        draft.current = { ...draft.current, ...menu };
+        setPrefs(draft.current);
+        setLoaded(true);
+      })
+      .catch((reason) => {
+        if (active) setError(String(reason));
+      });
     getExtraResponsiveness()
       .then((value) => {
         if (active) setResponsive(value);
@@ -89,7 +110,28 @@ export default function Settings() {
     content.current?.scrollTo(0, 0);
   }, [page]);
   function update(changes: Partial<Preferences>) {
-    setPrefs((previous) => ({ ...previous, ...changes }));
+    draft.current = { ...draft.current, ...changes };
+    setPrefs(draft.current);
+    if (!Object.keys(changes).some((key) => key in saved.current)) return;
+    const menu = menuFields(draft.current);
+    const ticket = ++sequence.current;
+    pending.current = pending.current.then(async () => {
+      if (ticket !== sequence.current) return;
+      try {
+        saved.current = (await setMenuSettings(menu)).prefs;
+        setError("");
+      } catch (reason) {
+        setError(String(reason));
+        // A native window update can fail after the preference was saved.
+        saved.current = await getMenuSettings()
+          .then((s) => s.prefs)
+          .catch(() => saved.current);
+      }
+      if (ticket === sequence.current) {
+        draft.current = { ...draft.current, ...saved.current };
+        setPrefs(draft.current);
+      }
+    });
   }
   async function changePerformance(value: boolean) {
     setBusy(true);
@@ -110,7 +152,7 @@ export default function Settings() {
       setDialogError("Could not reset Extra Responsiveness. Check Performance for details.");
       return;
     }
-    setPrefs(defaults);
+    update(defaults);
     setError("");
     showDialog(null);
   }
@@ -142,8 +184,9 @@ export default function Settings() {
             aria-label="Preview Power Menu"
             title="Preview Power Menu"
             onClick={() => {
-              setDialogError("");
-              showDialog("preview");
+              void pending.current
+                .then(() => invoke("open_flyout"))
+                .catch((reason) => setError(String(reason)));
             }}
           >
             <PanelTopOpen size={16} />
@@ -164,7 +207,7 @@ export default function Settings() {
       </aside>
       <div className="settings-body">
         <main ref={content} className="settings-scroll" aria-label={page + " settings"}>
-          <div className="page-inner" key={page}>
+          <div className="page-inner" key={page} inert={!loaded}>
             <div className="page-title">
               <h1>{page}</h1>
               {page !== "General" && <p>{current.description}</p>}
@@ -215,11 +258,11 @@ export default function Settings() {
                   </div>
                   <p>Approximate averages. Usage varies by system.</p>
                 </div>
-                {error && <p role="alert">{error}</p>}
               </>
             )}
             {page === "About" && <About />}
           </div>
+          {error && <p role="alert">{error}</p>}
         </main>
       </div>
       {dialog === "reset" && (
@@ -239,26 +282,6 @@ export default function Settings() {
             </button>
             <button className="preview-btn" disabled={busy} onClick={() => void reset()}>
               Reset all settings
-            </button>
-          </div>
-        </Dialog>
-      )}
-      {dialog === "preview" && (
-        <Dialog title="Preview Power Menu" close={() => showDialog(null)}>
-          <MenuPreview prefs={prefs} interactive />
-          <p>Arrow keys move the selection. Esc closes the preview.</p>
-          {dialogError && <p role="alert">{dialogError}</p>}
-          <div className="dialog-actions">
-            <button
-              className="fl-btn"
-              onClick={() =>
-                invoke("open_flyout").catch((reason) => setDialogError(String(reason)))
-              }
-            >
-              Open native flyout <ExternalLink size={13} />
-            </button>
-            <button className="preview-btn" onClick={() => showDialog(null)}>
-              Done
             </button>
           </div>
         </Dialog>

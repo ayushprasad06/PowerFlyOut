@@ -1,10 +1,10 @@
-import { BatteryCharging, LockKeyhole, LogOut, Moon, Power, RotateCw } from "lucide-react";
+import { Snowflake, LockKeyhole, LogOut, Moon, Power, RotateCw } from "lucide-react";
 
 export const actions = {
   shutdown: { label: "Shut down", icon: Power },
   restart: { label: "Restart", icon: RotateCw },
   sleep: { label: "Sleep", icon: Moon },
-  hibernate: { label: "Hibernate", icon: BatteryCharging },
+  hibernate: { label: "Hibernate", icon: Snowflake },
   lock: { label: "Lock", icon: LockKeyhole },
   signout: { label: "Sign out", icon: LogOut },
 };
@@ -20,12 +20,20 @@ export const defaultOrder: Action[] = [
 export const positions = ["Top", "Center", "Bottom", "Left", "Right"] as const;
 export type Position = (typeof positions)[number];
 export type Theme = "Light" | "Dark" | "System";
+export const menuSizes = [
+  { label: "Extra small", percent: 70 },
+  { label: "Small", percent: 85 },
+  { label: "Medium", percent: 100 },
+  { label: "Large", percent: 120 },
+  { label: "Extra large", percent: 140 },
+] as const;
 
 export const defaults = {
   startup: true,
   confirm: false,
   theme: "System" as Theme,
   transparency: 15,
+  size: 100,
   labels: false,
   animations: true,
   position: "Center" as Position,

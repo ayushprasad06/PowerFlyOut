@@ -45,7 +45,9 @@ export function MenuPreview({
         </div>
         <div
           className={`mini-flyout ${vertical ? "vertical" : ""}`}
-          style={{ "--opacity": (100 - prefs.transparency) / 100 + "%" } as CSSProperties}
+          style={
+            { "--opacity": 100 - prefs.transparency + "%", zoom: prefs.size / 100 } as CSSProperties
+          }
         >
           {items.map((id) => {
             const { icon: Icon, label } = actions[id];
@@ -60,7 +62,6 @@ export function MenuPreview({
               <button
                 key={id}
                 className={className}
-                title={label}
                 aria-label={label}
                 aria-pressed={current === id}
                 autoFocus={id === prefs.highlighted}
@@ -71,7 +72,7 @@ export function MenuPreview({
                 {content}
               </button>
             ) : (
-              <span key={id} className={className} title={label} aria-label={label}>
+              <span key={id} className={className} aria-label={label}>
                 {content}
               </span>
             );
