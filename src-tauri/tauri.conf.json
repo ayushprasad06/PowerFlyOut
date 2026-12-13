@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "PowerFlyOut",
         "width": 800,
         "height": 600,
