@@ -1,0 +1,79 @@
+html:has(.native-menu),
+body:has(.native-menu),
+#root:has(.native-menu) {
+  background: transparent;
+}
+.native-menu {
+  color-scheme: light dark;
+  display: flex;
+  align-items: stretch;
+  width: 100vw;
+  height: 100dvh;
+  padding: calc(12px * var(--menu-scale));
+  overflow: auto;
+  color: light-dark(#18181b, white);
+  border-radius: 10px;
+  /* A light theme-aware tint keeps the glass visible at maximum transparency. */
+  background: color-mix(in srgb, light-dark(#fafafa, #18181b) calc(10% + var(--fill) * 0.9), transparent);
+  font:
+    calc(14px * var(--menu-scale)) "Segoe UI",
+    sans-serif;
+}
+.native-menu[data-theme="Light"] {
+  color-scheme: light;
+}
+.native-menu[data-theme="Dark"] {
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  .native-menu[data-theme="System"] {
+    color-scheme: light;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .native-menu[data-theme="System"] {
+    color-scheme: dark;
+  }
+}
+.native-menu[aria-orientation="vertical"] {
+  flex-direction: column;
+}
+.native-menu button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(5px * var(--menu-scale));
+  border-radius: inherit;
+  cursor: pointer;
+}
+.native-menu button:hover {
+  background: light-dark(#0001, #fff1);
+}
+.native-menu button[aria-pressed="true"] {
+  background: light-dark(#dedede99, #62626299);
+}
+.native-menu button:focus-visible {
+  outline: none;
+}
+@media (forced-colors: active) {
+  .native-menu button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .native-menu[data-motion="true"] {
+    animation: menu-in 90ms ease-out;
+  }
+  .native-menu[data-motion="true"] button {
+    transition: background-color 90ms ease-out;
+  }
+  @keyframes menu-in {
+    from {
+      opacity: 0.6;
+    }
+  }
+}

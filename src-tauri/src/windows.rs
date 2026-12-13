@@ -1,25 +1,33 @@
-use crate::settings;
+use crate::settings::{MenuPrefs, Settings};
+use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::async_runtime::{Mutex, Receiver, Sender, channel};
-use tauri::window::Color;
+use tauri::window::{Color, Effect, EffectsBuilder};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{Emitter, PhysicalPosition, PhysicalSize};
 
 // Window operations run off the UI thread, one at a time. Native callbacks never lock this mutex.
 struct Flyout {
-    enabled: bool,
+    settings: Settings,
+    revision: u64,
     destroyed: Receiver<()>,
 }
 
-pub fn setup_flyout(app: &AppHandle, enabled: bool) {
+pub fn setup_flyout(app: &AppHandle, settings: Settings) {
     let (sender, destroyed) = channel(1);
+    let enabled = settings.responsive();
     app.manage(sender);
-    app.manage(Mutex::new(Flyout { enabled, destroyed }));
+    app.manage(Mutex::new(Flyout {
+        settings,
+        revision: 0,
+        destroyed,
+    }));
     if enabled {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             let state = app.state::<Mutex<Flyout>>();
             let mut flyout = state.lock().await;
-            if flyout.enabled {
+            if flyout.settings.responsive() {
                 if let Err(error) = flyout.prepare(&app, true).await {
                     eprintln!("Failed to prepare flyout: {error}");
                 }
@@ -57,7 +65,7 @@ impl Flyout {
     }
 
     async fn dismiss(&mut self, window: &WebviewWindow) -> Result<(), String> {
-        if self.enabled {
+        if self.settings.responsive() {
             window.hide().map_err(|e| e.to_string())
         } else {
             self.destroy(window).await
@@ -68,17 +76,49 @@ impl Flyout {
 fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
     let window = WebviewWindowBuilder::new(app, "flyout", WebviewUrl::App("index.html".into()))
         .title("PowerFlyOut")
-        .inner_size(450.0, 120.0)
+        .transparent(true)
+        .effects(
+            EffectsBuilder::new()
+                .effect(Effect::Acrylic)
+                .color(Color(0, 0, 0, 0))
+                .build(),
+        )
         .center()
         .decorations(false)
+        .shadow(false)
         .resizable(false)
         .always_on_top(true)
         .skip_taskbar(true)
         .visible(false)
         .focused(false)
-        .background_color(Color(24, 24, 27, 255))
+        .background_color(Color(0, 0, 0, 0))
         .build()
         .map_err(|e| e.to_string())?;
+
+    #[cfg(windows)]
+    {
+        use ::windows::Win32::Graphics::Dwm::{
+            DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
+            DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+        };
+        let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+        // Suppress the Windows 11 compositor outline independently of the webview fill.
+        // Older Windows versions can ignore this optional appearance attribute.
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                std::ptr::from_ref(&DWMWCP_ROUND).cast(),
+                size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
+            );
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_BORDER_COLOR,
+                std::ptr::from_ref(&DWMWA_COLOR_NONE).cast(),
+                size_of::<u32>() as u32,
+            );
+        }
+    }
 
     let focused = AtomicBool::new(false);
     let target = window.clone();
@@ -114,11 +154,101 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
     Ok(window)
 }
 
-fn show_flyout(app: &AppHandle) -> Result<(), String> {
+#[derive(Clone, Serialize)]
+pub struct MenuSnapshot {
+    revision: u64,
+    prefs: MenuPrefs,
+}
+
+fn snapshot(flyout: &Flyout) -> MenuSnapshot {
+    MenuSnapshot {
+        revision: flyout.revision,
+        prefs: flyout.settings.menu.clone(),
+    }
+}
+
+fn layout(app: &AppHandle, window: &WebviewWindow, prefs: &MenuPrefs) -> Result<(), String> {
+    let monitor = app
+        .cursor_position()
+        .ok()
+        .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten())
+        .ok_or("No display available")?;
+    let area = monitor.work_area();
+    let scale = monitor.scale_factor();
+    let vertical = matches!(prefs.position.as_str(), "Left" | "Right");
+    let count = prefs.visible.len() as u32;
+    let cell = if prefs.labels { 100 } else { 80 };
+    let height = if prefs.labels { 92 } else { 80 };
+    let (w, h) = if vertical {
+        (cell + 24, height * count + 24)
+    } else {
+        (cell * count + 24, height + 24)
+    };
+    let pixels = |v: u32| (v as f64 * scale).round() as u32;
+    let sized = |v: u32| pixels((v * prefs.size as u32 + 50) / 100);
+    let w = sized(w).min(area.size.width);
+    let h = sized(h).min(area.size.height);
+    let dx = area.size.width - w;
+    let dy = area.size.height - h;
+    let pad = pixels(12);
+    let x = match prefs.position.as_str() {
+        "Left" => pad.min(dx),
+        "Right" => dx.saturating_sub(pad),
+        _ => dx / 2,
+    };
+    let y = match prefs.position.as_str() {
+        "Top" => pad.min(dy),
+        "Bottom" => dy.saturating_sub(pad),
+        _ => dy / 2,
+    };
+    window
+        .set_position(PhysicalPosition::new(
+            area.position.x + x as i32,
+            area.position.y + y as i32,
+        ))
+        .map_err(|e| e.to_string())?;
+    window
+        .set_size(PhysicalSize::new(w, h))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn get_menu_settings(app: AppHandle) -> Result<MenuSnapshot, String> {
+    let state = app.state::<Mutex<Flyout>>();
+    let flyout = state.lock().await;
+    Ok(snapshot(&flyout))
+}
+
+#[tauri::command]
+pub async fn set_menu_settings(app: AppHandle, prefs: MenuPrefs) -> Result<MenuSnapshot, String> {
+    let state = app.state::<Mutex<Flyout>>();
+    let mut flyout = state.lock().await;
+    if prefs != flyout.settings.menu {
+        flyout.settings.set_menu(prefs)?;
+        flyout.revision += 1;
+        if let Some(window) = app.get_webview_window("flyout") {
+            if window.is_visible().map_err(|e| e.to_string())? {
+                layout(&app, &window, &flyout.settings.menu)?;
+            }
+            window
+                .emit_to("flyout", "menu-changed", snapshot(&flyout))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(snapshot(&flyout))
+}
+
+fn show_flyout(app: &AppHandle, flyout: &mut Flyout) -> Result<(), String> {
     let window = match app.get_webview_window("flyout") {
         Some(window) => window,
         None => create_flyout(app)?,
     };
+    layout(app, &window, &flyout.settings.menu)?;
+    flyout.revision += 1;
+    window
+        .emit_to("flyout", "menu-changed", snapshot(flyout))
+        .map_err(|e| e.to_string())?;
     window.show().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())
 }
@@ -126,8 +256,8 @@ fn show_flyout(app: &AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub async fn open_flyout(app: AppHandle) -> Result<(), String> {
     let state = app.state::<Mutex<Flyout>>();
-    let _guard = state.lock().await;
-    show_flyout(&app)
+    let mut flyout = state.lock().await;
+    show_flyout(&app, &mut flyout)
 }
 
 pub async fn toggle_flyout(app: AppHandle) -> Result<(), String> {
@@ -138,28 +268,33 @@ pub async fn toggle_flyout(app: AppHandle) -> Result<(), String> {
             return flyout.dismiss(&window).await;
         }
     }
-    show_flyout(&app)
+    show_flyout(&app, &mut flyout)
 }
 
 #[tauri::command]
 pub async fn get_extra_responsiveness(app: AppHandle) -> Result<bool, String> {
-    Ok(app.state::<Mutex<Flyout>>().lock().await.enabled)
+    Ok(app
+        .state::<Mutex<Flyout>>()
+        .lock()
+        .await
+        .settings
+        .responsive())
 }
 
 #[tauri::command]
 pub async fn set_extra_responsiveness(app: AppHandle, enabled: bool) -> Result<(), String> {
     let state = app.state::<Mutex<Flyout>>();
     let mut flyout = state.lock().await;
-    let previous = flyout.enabled;
+    let previous = flyout.settings.responsive();
     if previous == enabled {
         return Ok(());
     }
     flyout.prepare(&app, enabled).await?;
-    if let Err(error) = settings::save_extra_responsiveness(&app, enabled) {
+    if let Err(error) = flyout.settings.set_responsive(enabled) {
         flyout.prepare(&app, previous).await?;
         return Err(error);
     }
-    flyout.enabled = enabled;
+
     Ok(())
 }
 

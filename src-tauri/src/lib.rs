@@ -33,13 +33,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
-            let settings = settings::load_settings(app.handle()).unwrap_or_else(|error| {
-                eprintln!("Failed to load settings: {error}");
-                settings::Settings::default()
-            });
-
-            windows::setup_flyout(app.handle(), settings.extra_responsiveness);
-
+            windows::setup_flyout(app.handle(), settings::Settings::load(app.handle())?);
             tray::setup_tray(app)?;
             shortcuts::setup_shortcuts(app.handle());
             route_launch(app.handle(), std::env::args().collect());
@@ -48,6 +42,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             windows::open_flyout,
+            windows::get_menu_settings,
+            windows::set_menu_settings,
             windows::get_extra_responsiveness,
             windows::set_extra_responsiveness
         ])

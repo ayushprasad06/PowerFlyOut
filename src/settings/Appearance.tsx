@@ -10,6 +10,7 @@ const themes = [
 ] as const;
 
 export function Appearance({ prefs, update }: PageProps) {
+  const preset = [15, 50, 85].includes(prefs.transparency) ? prefs.transparency : "custom";
   return (
     <>
       <h2>Theme</h2>
@@ -38,6 +39,20 @@ export function Appearance({ prefs, update }: PageProps) {
       <div className="row-group">
         <Row icon={Blend} label="Transparency">
           <div className="range-wrap">
+            <select
+              aria-label="Transparency preset"
+              value={preset}
+              onChange={(event) => update({ transparency: Number(event.target.value) })}
+            >
+              <option value={15}>Low</option>
+              <option value={50}>Medium</option>
+              <option value={85}>High</option>
+              {preset === "custom" && (
+                <option value="custom" disabled>
+                  Custom
+                </option>
+              )}
+            </select>
             <input
               type="range"
               min="0"

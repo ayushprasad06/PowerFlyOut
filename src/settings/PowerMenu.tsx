@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
-import { Focus, GripVertical, RotateCcw } from "lucide-react";
+import { Focus, GripVertical, Maximize, RotateCcw } from "lucide-react";
 import { Row, Switch } from "./Controls";
-import { actions, defaultOrder, positions, type Action, type PageProps } from "./preferences";
+import {
+  actions,
+  defaultOrder,
+  menuSizes,
+  positions,
+  type Action,
+  type PageProps,
+} from "./preferences";
 
 function reorder(order: Action[], from: Action, to: Action) {
   const result = order.filter((item) => item !== from);
@@ -56,6 +63,19 @@ export function PowerMenu({ prefs, update }: PageProps) {
   return (
     <>
       <div className="row-group">
+        <Row icon={Maximize} label="Power menu size">
+          <select
+            aria-label="Power menu size"
+            value={prefs.size}
+            onChange={(e) => update({ size: Number(e.target.value) })}
+          >
+            {menuSizes.map(({ label, percent }) => (
+              <option key={percent} value={percent}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Row>
         <Row icon={Focus} label="Default highlighted action">
           <select
             aria-label="Default highlighted action"

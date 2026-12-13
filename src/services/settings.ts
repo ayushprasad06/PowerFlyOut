@@ -7,3 +7,40 @@ export function getExtraResponsiveness() {
 export function setExtraResponsiveness(enabled: boolean) {
   return invoke<void>("set_extra_responsiveness", { enabled });
 }
+
+export type MenuPrefs = Pick<
+  import("../settings/preferences").Preferences,
+  | "order"
+  | "visible"
+  | "highlighted"
+  | "theme"
+  | "position"
+  | "transparency"
+  | "size"
+  | "labels"
+  | "animations"
+>;
+
+export type MenuSnapshot = { revision: number; prefs: MenuPrefs };
+
+export function getMenuSettings() {
+  return invoke<MenuSnapshot>("get_menu_settings");
+}
+
+export function setMenuSettings(prefs: MenuPrefs) {
+  return invoke<MenuSnapshot>("set_menu_settings", { prefs });
+}
+
+export function menuFields({
+  order,
+  visible,
+  highlighted,
+  theme,
+  position,
+  transparency,
+  size,
+  labels,
+  animations,
+}: MenuPrefs): MenuPrefs {
+  return { order, visible, highlighted, theme, position, transparency, size, labels, animations };
+}
