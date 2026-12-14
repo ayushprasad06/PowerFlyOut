@@ -41,7 +41,7 @@ export const defaults = {
   visible: defaultOrder.slice(0, 5),
   highlighted: "sleep" as Action,
   shortcutEnabled: true,
-  shortcut: ["Ctrl", "Alt", "P"],
+  shortcut: ["Alt", "Q"],
 };
 export type Preferences = typeof defaults;
 export type PageProps = { prefs: Preferences; update: (changes: Partial<Preferences>) => void };

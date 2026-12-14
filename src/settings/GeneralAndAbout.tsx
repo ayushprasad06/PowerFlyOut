@@ -1,60 +1,61 @@
 import {
   AppWindow,
   ArrowUpRight,
-  Coffee,
   CodeXml,
   Flag,
   RotateCcw,
   ShieldCheck,
-  UserRound,
 } from "lucide-react";
 import type { StartupStatus } from "../services/settings";
 import logo from "../../src-tauri/icons/128x128.png";
 import { version } from "../../package.json";
+import { SupportLinks } from "./IconPacks";
 import { MenuPreview } from "./MenuPreview";
 import { Row, Switch } from "./Controls";
 import { Keycaps } from "./Shortcuts";
 import type { PageProps } from "./preferences";
-import { repository } from "./project";
+import { bugReportUrl, github, linkedin, repository } from "./project";
 
 export function About() {
   return (
     <>
-      <div className="about-brand">
-        <img src={logo} alt="PowerFlyOut logo" />
+      <div className="info-panel about-brand">
+        <img src={logo} alt="" />
         <div>
           <h2>PowerFlyOut</h2>
-          <p>Version {version}</p>
+          <p>Open the Windows 11 power menu from your keyboard or system tray.</p>
         </div>
+        <span>Version {version}</span>
       </div>
-      <p className="about-description">
-        A lightweight power menu for Windows 11. Access your power actions from the keyboard or
-        system tray.
-      </p>
+
       <h2>Developer</h2>
       <div className="info-panel developer">
-        <UserRound size={19} /> Ayush Prasad
+        <strong>Ayush Prasad</strong>
+        <div className="profile-links">
+          <a className="fl-btn" href={github} target="_blank" rel="noreferrer">
+            GitHub <ArrowUpRight size={15} />
+          </a>
+          <a className="fl-btn" href={linkedin} target="_blank" rel="noreferrer">
+            LinkedIn <ArrowUpRight size={15} />
+          </a>
+        </div>
       </div>
+
       <h2>Project links</h2>
       <div className="row-group">
         <a className="link-row" href={repository} target="_blank" rel="noreferrer">
-          <CodeXml />
-          Source Code
-          <ArrowUpRight />
+          <CodeXml /> Source code <ArrowUpRight />
         </a>
-        <a className="link-row" href={repository + "/issues"} target="_blank" rel="noreferrer">
-          <Flag />
-          Report an Issue
-          <ArrowUpRight />
+        <a className="link-row" href={bugReportUrl} target="_blank" rel="noreferrer">
+          <Flag /> Report an issue <ArrowUpRight />
         </a>
       </div>
-      <div className="pending-links" aria-label="Profiles coming later">
-        {["GitHub", "LinkedIn", "Buy Me a Coffee"].map((name) => (
-          <span key={name} title="Link coming later">
-            {name === "Buy Me a Coffee" && <Coffee size={13} />} {name}
-          </span>
-        ))}
-      </div>
+
+      <h2>Support development</h2>
+      <p className="support-note">
+        PowerFlyOut is free and open source. If you enjoy using it, you can support future updates.
+      </p>
+      <SupportLinks />
     </>
   );
 }

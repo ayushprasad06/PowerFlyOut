@@ -12,6 +12,7 @@ import {
   MessagesSquare,
   PanelTopOpen,
   Settings2,
+  Shapes,
 } from "lucide-react";
 import {
   getStartup,
@@ -24,7 +25,8 @@ import {
   menuFields,
 } from "../services/settings";
 import { General, About } from "../settings/GeneralAndAbout";
-import { repository } from "../settings/project";
+import { feedbackUrl } from "../settings/project";
+import { IconPacks } from "../settings/IconPacks";
 import { Appearance } from "../settings/Appearance";
 import { Dialog, Row, Switch } from "../settings/Controls";
 
@@ -60,7 +62,8 @@ const pages = [
     icon: Gauge,
     description: "Adjust how PowerFlyOut uses background resources.",
   },
-  { name: "About", icon: Info, description: "Application information and project links." },
+  { name: "Icon Packs", icon: Shapes, description: "" },
+  { name: "About", icon: Info, description: "" },
 ] as const;
 type Page = (typeof pages)[number]["name"];
 const defaultMenu = menuFields(defaults);
@@ -78,6 +81,8 @@ export default function Settings() {
   const [startupBusy, setStartupBusy] = useState(false);
   const startupRevision = useRef(0);
   const writingStartup = useRef(false);
+  const [shortcutBusy, setShortcutBusy] = useState(false);
+  const [shortcutError, setShortcutError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dialogError, setDialogError] = useState("");
@@ -111,11 +116,14 @@ export default function Settings() {
     }
     refreshStartup();
     window.addEventListener("focus", refreshStartup);
-    getMenuSettings()
-      .then(({ prefs: menu }) => {
+    Promise.all([getMenuSettings(), invoke<[string, boolean, boolean]>("get_shortcut")])
+      .then(([{ prefs: menu }, [keys, enabled, registered]]) => {
         if (!active) return;
         savedMenu.current = menu;
-        applyPreferences(menu);
+        applyPreferences({ ...menu, shortcut: keys.split("+"), shortcutEnabled: registered });
+        if (enabled && !registered) {
+          setShortcutError(`Windows couldn't register ${keys}. Enable the shortcut to retry or choose another combination.`);
+        }
         setLoaded(true);
       })
       .catch((reason) => {
@@ -191,7 +199,25 @@ export default function Settings() {
       setStartupBusy(false);
     }
   }
+  async function changeShortcut(shortcut: string[], enabled: boolean) {
+    setShortcutBusy(true);
+    try {
+      await invoke("set_shortcut", { keys: shortcut.join("+"), enabled });
+      applyPreferences({ shortcut, shortcutEnabled: enabled });
+      setShortcutError("");
+      return true;
+    } catch (reason) {
+      setShortcutError(String(reason));
+      return false;
+    } finally {
+      setShortcutBusy(false);
+    }
+  }
   async function reset() {
+    if (!(await changeShortcut(defaults.shortcut, true))) {
+      setDialogError("Could not register Alt + Q. Check Shortcuts for details.");
+      return;
+    }
     if (!(await changeStartup(true))) {
       setDialogError("Could not turn on Launch at startup. Check General for details.");
       return;
@@ -237,18 +263,17 @@ export default function Settings() {
           ))}
           <button
             className="nav-item"
-            aria-label="Preview Power Menu"
             title="Preview Power Menu"
             onClick={previewMenu}
           >
             <PanelTopOpen size={16} />
-            <span>Preview Power Menu</span>
+            <span>Preview Menu</span>
           </button>
           <a
             className="nav-item"
             aria-label="Give feedback"
             title="Give feedback"
-            href={repository + "/issues/new"}
+            href={feedbackUrl}
             target="_blank"
             rel="noreferrer"
           >
@@ -262,9 +287,9 @@ export default function Settings() {
           <div className="page-inner" key={page} inert={!loaded}>
             <div className="page-title">
               <h1>{page}</h1>
-              {page !== "General" && <p>{current.description}</p>}
+              {page !== "General" && current.description && <p>{current.description}</p>}
             </div>
-            {page === "General" && (
+            {loaded && page === "General" && (
               <General
                 {...props}
                 startup={startup}
@@ -278,7 +303,13 @@ export default function Settings() {
             )}
             {page === "Appearance" && <Appearance {...props} />}
             {page === "Power Menu" && <PowerMenu {...props} />}
-            {page === "Shortcuts" && <Shortcuts {...props} />}
+            {loaded && page === "Shortcuts" && <Shortcuts
+              prefs={prefs}
+              busy={shortcutBusy}
+              error={shortcutError}
+              change={changeShortcut}
+              clearError={() => setShortcutError("")}
+            />}
             {page === "Performance" && (
               <>
                 <h2>Background memory</h2>
@@ -306,7 +337,7 @@ export default function Settings() {
                           {value === responsive && <Check size={14} />}
                         </span>
                         <strong>
-                          ≈ {value ? "95" : "5"} <small>MB</small>
+                          &asymp; {value ? "95" : "5"} <small>MB</small>
                         </strong>
                       </div>
                     ))}
@@ -315,8 +346,10 @@ export default function Settings() {
                 </div>
               </>
             )}
+            {page === "Icon Packs" && <IconPacks />}
             {page === "About" && <About />}
           </div>
+          {page === "General" && shortcutError && <p role="alert">{shortcutError}</p>}
           {error && <p role="alert">{error}</p>}
         </main>
       </div>
@@ -324,7 +357,7 @@ export default function Settings() {
         <Dialog
           title="Reset all settings?"
           close={() => {
-            if (!busy && !startupBusy) setResetOpen(false);
+            if (!busy && !startupBusy && !shortcutBusy) setResetOpen(false);
           }}
         >
           <p>
@@ -332,10 +365,10 @@ export default function Settings() {
           </p>
           {dialogError && <p role="alert">{dialogError}</p>}
           <div className="dialog-actions">
-            <button className="fl-btn" autoFocus disabled={busy || startupBusy} onClick={() => setResetOpen(false)}>
+            <button className="fl-btn" autoFocus disabled={busy || startupBusy || shortcutBusy} onClick={() => setResetOpen(false)}>
               Cancel
             </button>
-            <button className="preview-btn" disabled={busy || startupBusy} onClick={() => void reset()}>
+            <button className="preview-btn" disabled={busy || startupBusy || shortcutBusy} onClick={() => void reset()}>
               Reset all settings
             </button>
           </div>

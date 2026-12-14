@@ -50,14 +50,18 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
-            windows::setup_flyout(app.handle(), settings::Settings::load(app.handle())?);
+            let settings = settings::Settings::load(app.handle())?;
+            shortcuts::setup_shortcuts(app.handle(), &settings);
+            windows::setup_flyout(app.handle(), settings);
             tray::setup_tray(app)?;
-            shortcuts::setup_shortcuts(app.handle());
             route_launch(app.handle(), std::env::args().collect());
 
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            shortcuts::record_shortcut,
+            windows::get_shortcut,
+            windows::set_shortcut,
             startup::get_startup,
             startup::set_startup,
             windows::preview_flyout,
@@ -76,6 +80,11 @@ pub fn run() {
                 event: tauri::WindowEvent::Destroyed,
                 ..
             } if label == "flyout" => windows::flyout_destroyed(app),
+            tauri::RunEvent::WindowEvent {
+                label,
+                event: tauri::WindowEvent::Destroyed,
+                ..
+            } if label == "main" => shortcuts::record_shortcut(false),
             tauri::RunEvent::ExitRequested {
                 api, code: None, ..
             } => api.prevent_exit(),
