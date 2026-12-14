@@ -1,0 +1,10 @@
+name: General feedback
+description: Share your experience using PowerFlyOut.
+body:
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What would you like us to know?
+      description: Tell us what works well or what you found confusing.
+    validations:
+      required: true

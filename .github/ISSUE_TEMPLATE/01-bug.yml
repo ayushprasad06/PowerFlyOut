@@ -1,0 +1,38 @@
+name: Report a bug
+description: Tell us what went wrong in PowerFlyOut.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      placeholder: |
+        1. Open PowerFlyOut Settings
+        2. Go to …
+        3. Select …
+  - type: input
+    id: version
+    attributes:
+      label: PowerFlyOut version
+      description: Find this in Settings → General.
+  - type: dropdown
+    id: installation
+    attributes:
+      label: How did you install PowerFlyOut?
+      options:
+        - Microsoft Store
+        - MSIX package
+        - Standalone EXE
+        - Built from source
+        - Other or unsure
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11, version 24H2
