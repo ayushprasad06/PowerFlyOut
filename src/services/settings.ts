@@ -12,6 +12,7 @@ export function setExtraResponsiveness(enabled: boolean) {
 export function menuFields(prefs: Preferences) {
   return {
     confirm: prefs.confirm,
+    confirmRestart: prefs.confirmRestart,
     order: prefs.order,
     visible: prefs.visible,
     highlighted: prefs.highlighted,
@@ -30,7 +31,7 @@ export type MenuSnapshot = {
   exitMs: number;
   needsFirstFrame: boolean;
   preview: boolean;
-  confirming: boolean;
+  confirming: "shutdown" | "restart" | null;
   prefs: MenuPrefs;
 };
 

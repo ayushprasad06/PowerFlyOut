@@ -30,6 +30,7 @@ export const menuSizes = [
 
 export const defaults = {
   confirm: false,
+  confirmRestart: false,
   theme: "System" as Theme,
   transparency: 15,
   size: 100,

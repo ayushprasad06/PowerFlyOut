@@ -6,6 +6,7 @@ import { getMenuSettings, type MenuSnapshot } from "../services/settings";
 import "./flyout.css";
 
 function Buttons({ prefs, preview, revision, confirming, exitMs }: MenuSnapshot) {
+  const question = confirming === "restart" ? "Restart this PC?" : "Shut down this PC?";
   const items = prefs.order.filter((id) => prefs.visible.includes(id));
   const [selected, select] = useState<Action>(prefs.highlighted);
   const group = useRef<HTMLDivElement>(null);
@@ -28,7 +29,7 @@ function Buttons({ prefs, preview, revision, confirming, exitMs }: MenuSnapshot)
       setError(String(reason));
     }
   }
-  function cancelShutdown() {
+  function cancelConfirmation() {
     if (pending.current) return;
     pending.current = true;
     getCurrentWindow().close().catch((reason) => {
@@ -40,7 +41,7 @@ function Buttons({ prefs, preview, revision, confirming, exitMs }: MenuSnapshot)
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      cancelShutdown();
+      cancelConfirmation();
       return;
     }
     if (!["Tab", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
@@ -67,10 +68,10 @@ function Buttons({ prefs, preview, revision, confirming, exitMs }: MenuSnapshot)
   return (
     <div
       ref={group}
-      className={confirming ? "native-menu shutdown-dialog" : "native-menu"}
+      className={confirming ? "native-menu confirmation-dialog" : "native-menu"}
       role={confirming ? "alertdialog" : "toolbar"}
-      aria-modal={confirming || undefined}
-      aria-label={confirming ? "Shut down this PC?" : "Power menu"}
+      aria-modal={confirming ? true : undefined}
+      aria-label={confirming ? question : "Power menu"}
       aria-orientation={confirming ? undefined : vertical ? "vertical" : "horizontal"}
       data-theme={prefs.theme}
       data-motion={prefs.animations}
@@ -104,10 +105,10 @@ function Buttons({ prefs, preview, revision, confirming, exitMs }: MenuSnapshot)
           </div>
         ) : confirming ? (
           <>
-            <h2>Shut down this PC?</h2>
-            <div className="shutdown-choices">
-              <button type="button" data-autofocus autoFocus onClick={() => void activate("shutdown", true)}>Yes</button>
-              <button type="button" onClick={cancelShutdown}>Cancel</button>
+            <h2>{question}</h2>
+            <div className="confirmation-choices">
+              <button type="button" data-autofocus autoFocus onClick={() => void activate(confirming, true)}>Yes</button>
+              <button type="button" onClick={cancelConfirmation}>Cancel</button>
             </div>
           </>
         ) : (

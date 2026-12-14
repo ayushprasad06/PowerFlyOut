@@ -7,7 +7,7 @@ mod privilege;
 #[cfg(windows)]
 mod suspend;
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum PowerAction {
     Shutdown,
@@ -97,27 +97,29 @@ fn sign_out() -> Result<(), String> {
 pub enum Opening {
     Preview,
     Live,
-    ConfirmShutdown,
+    Confirm(PowerAction),
     Consumed,
 }
 
-pub enum ShutdownStep {
+pub enum ConfirmationStep {
     Ask,
     Execute,
 }
 
 impl Opening {
-    pub fn shutdown_step(
+    pub fn confirmation_step(
         self,
+        action: PowerAction,
         confirmation_enabled: bool,
         confirmed: bool,
-    ) -> Result<ShutdownStep, String> {
+    ) -> Result<ConfirmationStep, String> {
         match (self, confirmation_enabled, confirmed) {
-            (Self::Live, true, false) => Ok(ShutdownStep::Ask),
-            (Self::Live, false, false) | (Self::ConfirmShutdown, true, true) => {
-                Ok(ShutdownStep::Execute)
+            (Self::Live, true, false) => Ok(ConfirmationStep::Ask),
+            (Self::Live, false, false) => Ok(ConfirmationStep::Execute),
+            (Self::Confirm(expected), true, true) if expected == action => {
+                Ok(ConfirmationStep::Execute)
             }
-            _ => Err("This shutdown request is no longer active.".into()),
+            _ => Err("This power request is no longer active.".into()),
         }
     }
     pub fn require_live(self) -> Result<(), String> {
@@ -141,28 +143,40 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shutdown_requires_a_live_request_or_an_explicit_yes_in_the_prompt() {
-        assert!(matches!(
-            Opening::Live.shutdown_step(false, false),
-            Ok(ShutdownStep::Execute)
-        ));
-        assert!(matches!(
-            Opening::Live.shutdown_step(true, false),
-            Ok(ShutdownStep::Ask)
-        ));
-        assert!(matches!(
-            Opening::ConfirmShutdown.shutdown_step(true, true),
-            Ok(ShutdownStep::Execute)
-        ));
-        assert!(Opening::Live.shutdown_step(true, true).is_err());
-        assert!(Opening::ConfirmShutdown.shutdown_step(true, false).is_err());
-        for opening in [Opening::Preview, Opening::Consumed] {
-            for enabled in [true, false] {
-                for confirmed in [true, false] {
-                    assert!(opening.shutdown_step(enabled, confirmed).is_err());
+    fn confirmation_requires_a_live_request_and_a_matching_action() {
+        for action in [PowerAction::Shutdown, PowerAction::Restart] {
+            assert!(matches!(
+                Opening::Live.confirmation_step(action, false, false),
+                Ok(ConfirmationStep::Execute)
+            ));
+            assert!(matches!(
+                Opening::Live.confirmation_step(action, true, false),
+                Ok(ConfirmationStep::Ask)
+            ));
+            let prompt = Opening::Confirm(action);
+            assert!(matches!(
+                prompt.confirmation_step(action, true, true),
+                Ok(ConfirmationStep::Execute)
+            ));
+            assert!(Opening::Live.confirmation_step(action, true, true).is_err());
+            assert!(prompt.confirmation_step(action, true, false).is_err());
+            for opening in [Opening::Preview, Opening::Consumed] {
+                for enabled in [true, false] {
+                    for confirmed in [true, false] {
+                        assert!(
+                            opening
+                                .confirmation_step(action, enabled, confirmed)
+                                .is_err()
+                        );
+                    }
                 }
             }
         }
+        assert!(
+            Opening::Confirm(PowerAction::Shutdown)
+                .confirmation_step(PowerAction::Restart, true, true)
+                .is_err()
+        );
     }
 
     #[test]
