@@ -98,12 +98,12 @@ impl MenuPrefs {
             transparency: fields
                 .get("transparency")
                 .and_then(Value::as_i64)
-                .unwrap_or(15)
+                .unwrap_or(85)
                 .clamp(0, 100) as u8,
             labels: fields
                 .get("showLabels")
                 .and_then(Value::as_bool)
-                .unwrap_or(false),
+                .unwrap_or(true),
             animations: fields
                 .get("animations")
                 .and_then(Value::as_bool)
