@@ -240,7 +240,6 @@
 .settings-scroll {
   flex: 1;
   overflow: auto;
-  scrollbar-width: thin;
 }
 .page-inner {
   max-width: 1056px;

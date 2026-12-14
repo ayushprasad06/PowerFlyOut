@@ -16,8 +16,9 @@
         "create": false,
         "title": "PowerFlyOut",
         "decorations": false,
-        "width": 800,
-        "height": 600,
+        "width": 980,
+        "height": 670,
+        "scrollBarStyle": "fluentOverlay",
         "visible": false,
         "backgroundColor": "#18181b"
       }

@@ -80,6 +80,8 @@ impl Flyout {
 fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
     let window = WebviewWindowBuilder::new(app, "flyout", WebviewUrl::App("index.html".into()))
         .title("PowerFlyOut")
+        // Both windows share a WebView2 profile and must use the same scrollbar style.
+        .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
         .transparent(true)
         .effects(
             EffectsBuilder::new()
