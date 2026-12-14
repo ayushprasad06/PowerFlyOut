@@ -134,7 +134,16 @@ pub struct Settings {
 
 impl Settings {
     pub fn load(app: &AppHandle) -> Result<Self, Box<dyn std::error::Error>> {
-        let dir = app.path().app_config_dir()?;
+        Self::load_dir(
+            app.path().app_config_dir()?,
+            crate::startup::enable_first_run_default,
+        )
+    }
+
+    fn load_dir(
+        dir: PathBuf,
+        enable_startup: impl FnOnce() -> std::io::Result<()>,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         fs::create_dir_all(&dir)?;
         let path = dir.join("settings.json");
         let fields = match fs::read(&path) {
@@ -149,7 +158,13 @@ impl Settings {
                     Map::new()
                 }
             },
-            Err(e) if e.kind() == ErrorKind::NotFound => Map::new(),
+            Err(e) if e.kind() == ErrorKind::NotFound => {
+                // Only a new profile gets the default. Later launches honor Windows' state.
+                if let Err(error) = enable_startup() {
+                    eprintln!("Could not enable launch at startup: {error}");
+                }
+                Map::new()
+            }
             Err(e) => return Err(e.into()),
         };
         let menu = MenuPrefs::read(&fields);
@@ -159,7 +174,6 @@ impl Settings {
             store.menu.write(&mut fields);
             fields.insert("extraResponsiveness".into(), json!(false));
             fields.insert("shortcut".into(), json!("Ctrl+Alt+P"));
-            fields.insert("launchAtStartup".into(), json!(false));
             store.commit(fields)?;
         }
         Ok(store)
@@ -205,6 +219,28 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_new_profile_enables_startup() {
+        let dir = std::env::temp_dir().join(format!(
+            "PowerFlyOut-first-run-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut calls = 0;
+        for _ in 0..2 {
+            Settings::load_dir(dir.clone(), || {
+                calls += 1;
+                Ok(())
+            })
+            .unwrap();
+        }
+        assert_eq!(calls, 1);
+        fs::remove_file(dir.join("settings.json")).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
 
     #[test]
     fn confirmation_defaults_off_and_reads_and_writes_the_existing_key() {

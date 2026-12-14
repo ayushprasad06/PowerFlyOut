@@ -1,6 +1,7 @@
 mod actions;
 mod settings;
 mod shortcuts;
+mod startup;
 mod tray;
 mod windows;
 
@@ -23,6 +24,9 @@ fn launch_window(app: &tauri::AppHandle, target: LaunchWindow) {
 }
 
 fn route_launch(app: &tauri::AppHandle, args: Vec<String>) {
+    if args.iter().any(|arg| arg == "--startup") {
+        return;
+    }
     // Copilot sends a second URI on key release. Opening again would steal focus.
     if args.iter().any(|arg| {
         arg.trim_end_matches('/')
@@ -54,6 +58,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            startup::get_startup,
+            startup::set_startup,
             windows::preview_flyout,
             windows::flyout_ready,
             windows::activate_action,

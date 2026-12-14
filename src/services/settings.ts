@@ -41,3 +41,13 @@ export function getMenuSettings() {
 export function setMenuSettings(prefs: MenuPrefs) {
   return invoke<MenuSnapshot>("set_menu_settings", { prefs });
 }
+
+export type StartupStatus = { enabled: boolean; message: string | null };
+
+export function getStartup() {
+  return invoke<StartupStatus>("get_startup");
+}
+
+export function setStartup(enabled: boolean) {
+  return invoke<StartupStatus>("set_startup", { enabled });
+}

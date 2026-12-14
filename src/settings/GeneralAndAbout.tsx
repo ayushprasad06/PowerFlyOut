@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
+import type { StartupStatus } from "../services/settings";
 import logo from "../../src-tauri/icons/128x128.png";
 import { version } from "../../package.json";
 import { MenuPreview } from "./MenuPreview";
@@ -58,7 +59,12 @@ export function About() {
   );
 }
 
-export function General({ prefs, update, reset }: PageProps & { reset: () => void }) {
+export function General({ prefs, update, reset, startup, startupBusy, changeStartup }: PageProps & {
+  reset: () => void;
+  startup: StartupStatus | null;
+  startupBusy: boolean;
+  changeStartup: (enabled: boolean) => void;
+}) {
   return (
     <div className="general-grid">
       <div className="general-summary">
@@ -78,12 +84,13 @@ export function General({ prefs, update, reset }: PageProps & { reset: () => voi
         <Row
           icon={AppWindow}
           label="Launch at startup"
-          description="Start PowerFlyOut silently in the background when signing in to Windows."
+          description={startup?.message ?? "Start PowerFlyOut silently in the background when signing in to Windows."}
         >
           <Switch
             label="Launch at startup"
-            on={prefs.startup}
-            change={(startup) => update({ startup })}
+            on={startup?.enabled ?? false}
+            disabled={!startup || startupBusy || Boolean(startup.message)}
+            change={changeStartup}
           />
         </Row>
         <Row

@@ -14,6 +14,9 @@ import {
   Settings2,
 } from "lucide-react";
 import {
+  getStartup,
+  setStartup,
+  type StartupStatus,
   getExtraResponsiveness,
   setExtraResponsiveness,
   getMenuSettings,
@@ -71,6 +74,10 @@ export default function Settings() {
   const pendingSave = useRef(Promise.resolve());
   const saveRevision = useRef(0);
   const [responsive, setResponsive] = useState<boolean | null>(null);
+  const [startup, setStartupStatus] = useState<StartupStatus | null>(null);
+  const [startupBusy, setStartupBusy] = useState(false);
+  const startupRevision = useRef(0);
+  const writingStartup = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dialogError, setDialogError] = useState("");
@@ -90,6 +97,20 @@ export default function Settings() {
         if (active) return settingsWindow.setFocus();
       })
       .catch(console.error);
+    function refreshStartup() {
+      if (writingStartup.current) return;
+      const revision = ++startupRevision.current;
+      getStartup().then((status) => {
+        if (active && revision === startupRevision.current) setStartupStatus(status);
+      }).catch((reason) => {
+        if (active && revision === startupRevision.current) {
+          setStartupStatus(null);
+          setError(String(reason));
+        }
+      });
+    }
+    refreshStartup();
+    window.addEventListener("focus", refreshStartup);
     getMenuSettings()
       .then(({ prefs: menu }) => {
         if (!active) return;
@@ -109,6 +130,7 @@ export default function Settings() {
       });
     return () => {
       active = false;
+      window.removeEventListener("focus", refreshStartup);
     };
   }, []);
   useEffect(() => {
@@ -150,7 +172,30 @@ export default function Settings() {
       setBusy(false);
     }
   }
+  async function changeStartup(enabled: boolean) {
+    writingStartup.current = true;
+    ++startupRevision.current;
+    setStartupBusy(true);
+    try {
+      const status = await setStartup(enabled);
+      setStartupStatus(status);
+      if (status.enabled !== enabled) throw new Error(status.message ?? "Windows declined the startup change.");
+      setError("");
+      return true;
+    } catch (reason) {
+      setError(String(reason));
+      setStartupStatus(await getStartup().catch(() => null));
+      return false;
+    } finally {
+      writingStartup.current = false;
+      setStartupBusy(false);
+    }
+  }
   async function reset() {
+    if (!(await changeStartup(true))) {
+      setDialogError("Could not turn on Launch at startup. Check General for details.");
+      return;
+    }
     if (responsive !== false && !(await changePerformance(false))) {
       setDialogError("Could not reset Extra Responsiveness. Check Performance for details.");
       return;
@@ -222,6 +267,9 @@ export default function Settings() {
             {page === "General" && (
               <General
                 {...props}
+                startup={startup}
+                startupBusy={startupBusy}
+                changeStartup={changeStartup}
                 reset={() => {
                   setDialogError("");
                   setResetOpen(true);
@@ -276,18 +324,18 @@ export default function Settings() {
         <Dialog
           title="Reset all settings?"
           close={() => {
-            if (!busy) setResetOpen(false);
+            if (!busy && !startupBusy) setResetOpen(false);
           }}
         >
           <p>
-            Your settings will return to their defaults, including turning off Extra Responsiveness.
+            Launch at startup will turn on, Extra Responsiveness will turn off, and all other settings will return to their defaults.
           </p>
           {dialogError && <p role="alert">{dialogError}</p>}
           <div className="dialog-actions">
-            <button className="fl-btn" autoFocus disabled={busy} onClick={() => setResetOpen(false)}>
+            <button className="fl-btn" autoFocus disabled={busy || startupBusy} onClick={() => setResetOpen(false)}>
               Cancel
             </button>
-            <button className="preview-btn" disabled={busy} onClick={() => void reset()}>
+            <button className="preview-btn" disabled={busy || startupBusy} onClick={() => void reset()}>
               Reset all settings
             </button>
           </div>
