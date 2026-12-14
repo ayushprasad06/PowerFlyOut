@@ -88,34 +88,34 @@ body:has(.native-menu),
 .native-menu button:focus-visible {
   outline: none;
 }
-.native-menu.shutdown-dialog {
+.native-menu.confirmation-dialog {
   padding: 16px 20px;
   background: light-dark(#f3f3f3, #2b2b2b);
   font-size: 14px;
 }
-.shutdown-dialog .menu-content {
+.confirmation-dialog .menu-content {
   flex-direction: column;
   justify-content: space-between;
 }
-.shutdown-dialog h2 {
+.confirmation-dialog h2 {
   font-size: 18px;
   font-weight: 600;
 }
-.shutdown-choices {
+.confirmation-choices {
   display: flex;
   gap: 8px;
 }
-.shutdown-choices button {
+.confirmation-choices button {
   min-height: 32px;
   border: 1px solid light-dark(#0002, #fff2);
   border-radius: 4px;
   background: light-dark(#fff, #383838);
 }
-.shutdown-choices button[data-autofocus] {
+.confirmation-choices button[data-autofocus] {
   color: light-dark(white, #101010);
   background: light-dark(#0067c0, #60cdff);
 }
-.shutdown-choices button:focus {
+.confirmation-choices button:focus {
   outline: 2px solid currentColor;
   outline-offset: -4px;
 }

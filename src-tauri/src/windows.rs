@@ -1,4 +1,4 @@
-use crate::actions::{Opening, PowerAction, ShutdownStep, check_suspend_available};
+use crate::actions::{ConfirmationStep, Opening, PowerAction, check_suspend_available};
 use crate::settings::{MenuPrefs, Settings};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -260,7 +260,7 @@ pub struct MenuSnapshot {
     #[serde(rename = "needsFirstFrame")]
     needs_first_frame: bool,
     preview: bool,
-    confirming: bool,
+    confirming: Option<&'static str>,
     prefs: MenuPrefs,
 }
 
@@ -274,7 +274,10 @@ fn snapshot(flyout: &Flyout) -> MenuSnapshot {
         },
         needs_first_frame: flyout.first_frame != FirstFrame::Ready,
         preview: matches!(flyout.opening, Opening::Preview | Opening::Consumed),
-        confirming: flyout.opening == Opening::ConfirmShutdown,
+        confirming: match flyout.opening {
+            Opening::Confirm(action) => Some(action.id()),
+            _ => None,
+        },
         prefs: flyout.settings.menu.clone(),
     }
 }
@@ -305,7 +308,7 @@ fn layout(
     let pixels = |v: u32| (v as f64 * scale).round() as u32;
     let sized = |v: u32| pixels((v * prefs.size as u32 + 50) / 100);
     // The question must also fit when the regular menu is vertical or has one small button.
-    let (w, h) = if opening == Opening::ConfirmShutdown {
+    let (w, h) = if matches!(opening, Opening::Confirm(_)) {
         (pixels(280), pixels(116))
     } else {
         (sized(w), sized(h))
@@ -352,7 +355,7 @@ pub async fn set_menu_settings(app: AppHandle, prefs: MenuPrefs) -> Result<MenuS
     }
     flyout.settings.set_menu(prefs)?;
     flyout.revision += 1;
-    if flyout.opening == Opening::ConfirmShutdown {
+    if matches!(flyout.opening, Opening::Confirm(_)) {
         flyout.opening = Opening::Live;
     }
     let updated = snapshot(&flyout);
@@ -448,14 +451,18 @@ pub async fn activate_action(
     }
     let opening = flyout.opening;
     match action {
-        PowerAction::Shutdown => {
-            let step =
-                opening.shutdown_step(flyout.settings.menu.confirm, confirmed.unwrap_or(false))?;
-            if matches!(step, ShutdownStep::Ask) {
-                return show_flyout(window.app_handle(), &mut flyout, Opening::ConfirmShutdown);
+        PowerAction::Shutdown | PowerAction::Restart => {
+            let menu = &flyout.settings.menu;
+            let enabled = if action == PowerAction::Restart {
+                menu.confirm_restart
+            } else {
+                menu.confirm
+            };
+            let step = opening.confirmation_step(action, enabled, confirmed.unwrap_or(false))?;
+            if matches!(step, ConfirmationStep::Ask) {
+                return show_flyout(window.app_handle(), &mut flyout, Opening::Confirm(action));
             }
         }
-        PowerAction::Restart => opening.require_live()?,
         PowerAction::Sleep | PowerAction::Hibernate => {
             opening.require_live()?;
             check_suspend_available(action)?;

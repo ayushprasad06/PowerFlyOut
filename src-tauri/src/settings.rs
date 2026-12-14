@@ -16,6 +16,8 @@ const ACTIONS: [&str; 6] = [
 pub struct MenuPrefs {
     #[serde(default)]
     pub confirm: bool,
+    #[serde(default, rename = "confirmRestart")]
+    pub confirm_restart: bool,
     pub theme: String,
     pub transparency: u8,
     #[serde(default = "medium_size")]
@@ -78,6 +80,10 @@ impl MenuPrefs {
                 .get("confirmShutdown")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
+            confirm_restart: fields
+                .get("confirmRestart")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             size: fields
                 .get("powerMenuSize")
                 .and_then(Value::as_u64)
@@ -111,6 +117,7 @@ impl MenuPrefs {
     fn write(&self, fields: &mut Map<String, Value>) {
         for (key, value) in [
             ("confirmShutdown", json!(self.confirm)),
+            ("confirmRestart", json!(self.confirm_restart)),
             ("theme", json!(self.theme.to_lowercase())),
             ("flyoutPosition", json!(self.position.to_lowercase())),
             ("actionOrder", json!(self.order)),
@@ -247,11 +254,16 @@ mod tests {
         let mut fields = Map::new();
         let mut prefs = MenuPrefs::read(&fields);
         assert!(!prefs.confirm);
+        assert!(!prefs.confirm_restart);
+        prefs.confirm_restart = true;
         prefs.write(&mut fields);
         assert_eq!(fields["confirmShutdown"], false);
+        assert!(MenuPrefs::read(&fields).confirm_restart);
+        prefs.confirm_restart = false;
         prefs.confirm = true;
         prefs.write(&mut fields);
         assert!(MenuPrefs::read(&fields).confirm);
+        assert!(!MenuPrefs::read(&fields).confirm_restart);
         fields.insert("confirmShutdown".into(), json!("invalid"));
         assert!(!MenuPrefs::read(&fields).confirm);
     }

@@ -104,6 +104,17 @@ export function General({ prefs, update, reset, startup, startupBusy, changeStar
             change={(confirm) => update({ confirm })}
           />
         </Row>
+        <Row
+          icon={ShieldCheck}
+          label="Confirm before restart"
+          description="Ask for confirmation before restarting your PC."
+        >
+          <Switch
+            label="Confirm before restart"
+            on={prefs.confirmRestart}
+            change={(confirmRestart) => update({ confirmRestart })}
+          />
+        </Row>
       </section>
       <section className="row-group">
         <h2>Preferences</h2>
