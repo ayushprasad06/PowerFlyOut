@@ -546,6 +546,25 @@ pub async fn toggle_flyout(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn get_shortcut(app: AppHandle) -> (String, bool, bool) {
+    let state = app.state::<Mutex<Flyout>>();
+    let flyout = state.lock().await;
+    let (keys, enabled) = flyout.settings.shortcut();
+    (
+        keys.to_owned(),
+        enabled,
+        crate::shortcuts::active(&app, keys).is_some(),
+    )
+}
+
+#[tauri::command]
+pub async fn set_shortcut(app: AppHandle, keys: String, enabled: bool) -> Result<(), String> {
+    let state = app.state::<Mutex<Flyout>>();
+    let mut flyout = state.lock().await;
+    crate::shortcuts::change(&app, &mut flyout.settings, &keys, enabled)
+}
+
+#[tauri::command]
 pub async fn get_extra_responsiveness(app: AppHandle) -> Result<bool, String> {
     Ok(app
         .state::<Mutex<Flyout>>()
@@ -590,6 +609,19 @@ pub fn open_settings(app: &AppHandle) -> Result<(), String> {
 
     WebviewWindowBuilder::from_config(app, config)
         .map_err(|e| e.to_string())?
+        .on_new_window(|url, _| {
+            if url.scheme() == "https"
+                && matches!(
+                    url.host_str(),
+                    Some("github.com" | "www.linkedin.com" | "buymeacoffee.com" | "buymeatea.in")
+                )
+            {
+                if let Err(error) = open::that_detached(url.as_str()) {
+                    eprintln!("Could not open project link: {error}");
+                }
+            }
+            tauri::webview::NewWindowResponse::Deny
+        })
         .build()
         .map_err(|e| e.to_string())?;
 

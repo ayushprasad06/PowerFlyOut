@@ -180,10 +180,29 @@ impl Settings {
             let mut fields = store.fields.clone();
             store.menu.write(&mut fields);
             fields.insert("extraResponsiveness".into(), json!(false));
-            fields.insert("shortcut".into(), json!("Ctrl+Alt+P"));
+            fields.insert("shortcut".into(), json!("Alt+Q"));
+            fields.insert("shortcutEnabled".into(), json!(true));
             store.commit(fields)?;
         }
         Ok(store)
+    }
+
+    pub fn shortcut(&self) -> (&str, bool) {
+        let enabled = self.fields.get("shortcutEnabled").and_then(Value::as_bool);
+        let keys = self.fields.get("shortcut").and_then(Value::as_str);
+        // Older builds wrote this placeholder without a corresponding toggle.
+        let keys = match (keys, enabled) {
+            (None, _) | (Some("Ctrl+Alt+P"), None) => "Alt+Q",
+            (Some(keys), _) => keys,
+        };
+        (keys, enabled.unwrap_or(true))
+    }
+
+    pub fn set_shortcut(&mut self, keys: &str, enabled: bool) -> Result<(), String> {
+        let mut fields = self.fields.clone();
+        fields.insert("shortcut".into(), json!(keys));
+        fields.insert("shortcutEnabled".into(), json!(enabled));
+        self.commit(fields)
     }
 
     pub fn responsive(&self) -> bool {
