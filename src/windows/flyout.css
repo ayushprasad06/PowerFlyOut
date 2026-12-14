@@ -35,10 +35,34 @@ body:has(.native-menu),
     color-scheme: dark;
   }
 }
-.native-menu[aria-orientation="vertical"] {
+.menu-content {
+  position: relative;
+  display: flex;
+  flex: 1;
+  border-radius: inherit;
+}
+.native-menu[aria-orientation="vertical"] .menu-content {
   flex-direction: column;
 }
+.selection {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / var(--count));
+  transform: translateX(calc(var(--selection) * 100%));
+  border-radius: inherit;
+  background: light-dark(#dedede99, #62626299);
+  pointer-events: none;
+}
+.native-menu[aria-orientation="vertical"] .selection {
+  inset: 0 0 auto;
+  width: auto;
+  height: calc(100% / var(--count));
+  transform: translateY(calc(var(--selection) * 100%));
+}
 .native-menu button {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -61,18 +85,17 @@ body:has(.native-menu),
   padding: 2px 8px;
   text-decoration: underline;
 }
-.native-menu button[aria-pressed="true"] {
-  background: light-dark(#dedede99, #62626299);
-}
 .native-menu button:focus-visible {
   outline: none;
 }
 .native-menu.shutdown-dialog {
-  flex-direction: column;
-  justify-content: space-between;
   padding: 16px 20px;
   background: light-dark(#f3f3f3, #2b2b2b);
   font-size: 14px;
+}
+.shutdown-dialog .menu-content {
+  flex-direction: column;
+  justify-content: space-between;
 }
 .shutdown-dialog h2 {
   font-size: 18px;
@@ -97,6 +120,9 @@ body:has(.native-menu),
   outline-offset: -4px;
 }
 @media (forced-colors: active) {
+  .selection {
+    display: none;
+  }
   .native-menu button[aria-pressed="true"] {
     forced-color-adjust: none;
     background: Highlight;
@@ -104,15 +130,23 @@ body:has(.native-menu),
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .native-menu[data-motion="true"] {
-    animation: menu-in 90ms ease-out;
+  .native-menu[data-motion="true"] .menu-content {
+    animation: flyout-enter 190ms cubic-bezier(.16, 1, .3, 1);
+  }
+  .native-menu[data-motion="true"][data-closing="true"] .menu-content {
+    animation: flyout-exit var(--exit-duration) ease-in forwards;
+  }
+  .native-menu[data-motion="true"] .selection {
+    transition: transform 180ms cubic-bezier(.22, .8, .25, 1);
   }
   .native-menu[data-motion="true"] button {
     transition: background-color 90ms ease-out;
   }
-  @keyframes menu-in {
-    from {
-      opacity: 0.6;
-    }
-  }
+}
+@keyframes flyout-enter {
+  from { transform: translateY(10px) scale(.96); opacity: .8; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes flyout-exit {
+  to { transform: translateY(8px) scale(.97); opacity: .72; }
 }

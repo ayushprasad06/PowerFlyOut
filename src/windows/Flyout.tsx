@@ -5,7 +5,7 @@ import { actions, type Action } from "../settings/preferences";
 import { getMenuSettings, type MenuSnapshot } from "../services/settings";
 import "./flyout.css";
 
-function Buttons({ prefs, preview, revision, confirming }: MenuSnapshot) {
+function Buttons({ prefs, preview, revision, confirming, exitMs }: MenuSnapshot) {
   const items = prefs.order.filter((id) => prefs.visible.includes(id));
   const [selected, select] = useState<Action>(prefs.highlighted);
   const group = useRef<HTMLDivElement>(null);
@@ -20,7 +20,7 @@ function Buttons({ prefs, preview, revision, confirming }: MenuSnapshot) {
   }, [error]);
   async function activate(id: Action, confirmed = false) {
     select(id);
-    if (preview || pending.current) return;
+    if (preview || pending.current || exitMs) return;
     pending.current = true;
     try {
       await invoke("activate_action", { action: id, revision, confirmed });
@@ -74,61 +74,77 @@ function Buttons({ prefs, preview, revision, confirming }: MenuSnapshot) {
       aria-orientation={confirming ? undefined : vertical ? "vertical" : "horizontal"}
       data-theme={prefs.theme}
       data-motion={prefs.animations}
+      data-closing={exitMs > 0}
+      inert={exitMs > 0}
       style={
         {
           "--fill": 100 - prefs.transparency + "%",
           "--menu-scale": prefs.size / 100,
+          "--exit-duration": exitMs + "ms",
+          "--count": items.length,
+          "--selection": items.indexOf(selected),
         } as CSSProperties
       }
       onKeyDown={navigate}
     >
-      {error ? (
-        <div className="action-error">
-          <span role="alert">{error}</span>
-          <button
-            type="button"
-            autoFocus
-            onClick={() => {
-              pending.current = false;
-              setError("");
-            }}
-          >
-            Back
-          </button>
-        </div>
-      ) : confirming ? (
-        <>
-          <h2>Shut down this PC?</h2>
-          <div className="shutdown-choices">
-            <button type="button" data-autofocus autoFocus onClick={() => void activate("shutdown", true)}>Yes</button>
-            <button type="button" onClick={cancelShutdown}>Cancel</button>
-          </div>
-        </>
-      ) : (
-        items.map((id) => {
-          const { icon: Icon, label } = actions[id];
-          return (
+      <div className="menu-content">
+        {error ? (
+          <div className="action-error">
+            <span role="alert">{error}</span>
             <button
-              key={id}
               type="button"
-              aria-label={label}
-              aria-pressed={selected === id}
-              tabIndex={selected === id ? 0 : -1}
-              onFocus={() => select(id)}
-              onClick={() => void activate(id)}
+              autoFocus
+              onClick={() => {
+                pending.current = false;
+                setError("");
+              }}
             >
-              <Icon size={Math.round((38 * prefs.size) / 100)} />
-              {prefs.labels && <span>{label}</span>}
+              Back
             </button>
-          );
-        })
-      )}
+          </div>
+        ) : confirming ? (
+          <>
+            <h2>Shut down this PC?</h2>
+            <div className="shutdown-choices">
+              <button type="button" data-autofocus autoFocus onClick={() => void activate("shutdown", true)}>Yes</button>
+              <button type="button" onClick={cancelShutdown}>Cancel</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="selection" aria-hidden="true" />
+            {items.map((id) => {
+              const { icon: Icon, label } = actions[id];
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-label={label}
+                  aria-pressed={selected === id}
+                  tabIndex={selected === id ? 0 : -1}
+                  onFocus={() => select(id)}
+                  onClick={() => void activate(id)}
+                >
+                  <Icon size={Math.round((38 * prefs.size) / 100)} />
+                  {prefs.labels && <span>{label}</span>}
+                </button>
+              );
+            })}
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
 export default function Flyout() {
   const [snapshot, setSnapshot] = useState<MenuSnapshot>();
+  // A fresh window stays hidden until React has committed its buttons.
+  useEffect(() => {
+    if (snapshot?.needsFirstFrame) {
+      invoke("flyout_ready", { revision: snapshot.revision }).catch(console.error);
+    }
+  }, [snapshot]);
   useEffect(() => {
     let active = true;
     function apply(next: MenuSnapshot) {

@@ -25,7 +25,14 @@ export function menuFields(prefs: Preferences) {
 }
 
 type MenuPrefs = ReturnType<typeof menuFields>;
-export type MenuSnapshot = { revision: number; preview: boolean; confirming: boolean; prefs: MenuPrefs };
+export type MenuSnapshot = {
+  revision: number;
+  exitMs: number;
+  needsFirstFrame: boolean;
+  preview: boolean;
+  confirming: boolean;
+  prefs: MenuPrefs;
+};
 
 export function getMenuSettings() {
   return invoke<MenuSnapshot>("get_menu_settings");

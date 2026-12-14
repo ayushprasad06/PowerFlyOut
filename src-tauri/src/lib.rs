@@ -55,6 +55,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             windows::preview_flyout,
+            windows::flyout_ready,
             windows::activate_action,
             windows::get_menu_settings,
             windows::set_menu_settings,

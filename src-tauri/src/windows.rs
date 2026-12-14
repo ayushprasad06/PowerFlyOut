@@ -7,12 +7,23 @@ use tauri::window::{Color, Effect, EffectsBuilder};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri::{Emitter, PhysicalPosition, PhysicalSize};
 
+const EXIT_MS: u64 = 135;
+
 // Window operations run off the UI thread, one at a time. Native callbacks never lock this mutex.
 struct Flyout {
     settings: Settings,
     revision: u64,
     opening: Opening,
+    closing_revision: Option<u64>,
+    first_frame: FirstFrame,
     destroyed: Receiver<()>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum FirstFrame {
+    Preloading,
+    ShowWhenReady,
+    Ready,
 }
 
 pub fn setup_flyout(app: &AppHandle, settings: Settings) {
@@ -23,6 +34,8 @@ pub fn setup_flyout(app: &AppHandle, settings: Settings) {
         settings,
         revision: 0,
         opening: Opening::Preview,
+        closing_revision: None,
+        first_frame: FirstFrame::Preloading,
         destroyed,
     }));
     if enabled {
@@ -46,21 +59,31 @@ pub fn flyout_destroyed(app: &AppHandle) {
 }
 
 impl Flyout {
+    fn is_opening_or_visible(&self, window: &WebviewWindow) -> Result<bool, String> {
+        if self.first_frame == FirstFrame::ShowWhenReady {
+            return Ok(true);
+        }
+        window.is_visible().map_err(|e| e.to_string())
+    }
+
     async fn destroy(&mut self, window: &WebviewWindow) -> Result<(), String> {
         window.destroy().map_err(|e| e.to_string())?;
         self.destroyed
             .recv()
             .await
             .ok_or("Window event channel closed")?;
+        self.revision += 1;
+        self.first_frame = FirstFrame::Preloading;
         Ok(())
     }
 
     async fn prepare(&mut self, app: &AppHandle, enabled: bool) -> Result<(), String> {
         match app.get_webview_window("flyout") {
             None if enabled => {
+                self.first_frame = FirstFrame::Preloading;
                 create_flyout(app)?;
             }
-            Some(window) if !enabled && !window.is_visible().map_err(|e| e.to_string())? => {
+            Some(window) if !enabled && !self.is_opening_or_visible(&window)? => {
                 self.destroy(&window).await?;
             }
             _ => {}
@@ -68,13 +91,74 @@ impl Flyout {
         Ok(())
     }
 
+    async fn request_dismiss(&mut self, window: &WebviewWindow) -> Result<(), String> {
+        if self.closing_revision.is_some() {
+            return Ok(());
+        }
+        if self.first_frame != FirstFrame::Ready
+            || !self.settings.menu.animations
+            || !system_animations_enabled()
+        {
+            return self.dismiss(window).await;
+        }
+        let revision = self.revision;
+        self.closing_revision = Some(revision);
+        if window
+            .emit_to("flyout", "menu-changed", snapshot(self))
+            .is_err()
+        {
+            return self.dismiss(window).await;
+        }
+        // Release the lifecycle lock during the exit so a new trigger can reopen immediately.
+        let window = window.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(EXIT_MS)).await;
+            let state = window.state::<Mutex<Flyout>>();
+            let mut flyout = state.lock().await;
+            if flyout.closing_revision == Some(revision)
+                && let Err(error) = flyout.dismiss(&window).await
+            {
+                eprintln!("Failed to dismiss flyout: {error}");
+            }
+        });
+        Ok(())
+    }
+
     async fn dismiss(&mut self, window: &WebviewWindow) -> Result<(), String> {
+        self.closing_revision = None;
         if self.settings.responsive() {
+            if self.first_frame == FirstFrame::ShowWhenReady {
+                self.first_frame = FirstFrame::Preloading;
+            }
             window.hide().map_err(|e| e.to_string())
         } else {
             self.destroy(window).await
         }
     }
+}
+
+#[cfg(windows)]
+fn system_animations_enabled() -> bool {
+    use ::windows::Win32::UI::WindowsAndMessaging::{
+        SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
+    };
+    use ::windows::core::BOOL;
+    let mut enabled = BOOL::default();
+    unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some(std::ptr::from_mut(&mut enabled).cast()),
+            Default::default(),
+        )
+        .is_ok()
+            && enabled.as_bool()
+    }
+}
+
+#[cfg(not(windows))]
+fn system_animations_enabled() -> bool {
+    false
 }
 
 fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
@@ -105,12 +189,19 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
     {
         use ::windows::Win32::Graphics::Dwm::{
             DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
-            DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+            DWMWA_TRANSITIONS_FORCEDISABLED, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+            DwmSetWindowAttribute,
         };
+        use ::windows::core::BOOL;
         let hwnd = window.hwnd().map_err(|e| e.to_string())?;
-        // Suppress the Windows 11 compositor outline independently of the webview fill.
-        // Older Windows versions can ignore this optional appearance attribute.
         unsafe {
+            // Skip native window transitions so the glass can appear immediately on show.
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_TRANSITIONS_FORCEDISABLED,
+                std::ptr::from_ref(&BOOL(1)).cast(),
+                size_of::<BOOL>() as u32,
+            );
             let _ = DwmSetWindowAttribute(
                 hwnd,
                 DWMWA_WINDOW_CORNER_PREFERENCE,
@@ -153,7 +244,7 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
             {
                 return;
             }
-            if let Err(error) = flyout.dismiss(&target).await {
+            if let Err(error) = flyout.request_dismiss(&target).await {
                 eprintln!("Failed to dismiss flyout: {error}");
             }
         });
@@ -164,6 +255,10 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
 #[derive(Clone, Serialize)]
 pub struct MenuSnapshot {
     revision: u64,
+    #[serde(rename = "exitMs")]
+    exit_ms: u64,
+    #[serde(rename = "needsFirstFrame")]
+    needs_first_frame: bool,
     preview: bool,
     confirming: bool,
     prefs: MenuPrefs,
@@ -172,6 +267,12 @@ pub struct MenuSnapshot {
 fn snapshot(flyout: &Flyout) -> MenuSnapshot {
     MenuSnapshot {
         revision: flyout.revision,
+        exit_ms: if flyout.closing_revision.is_some() {
+            EXIT_MS
+        } else {
+            0
+        },
+        needs_first_frame: flyout.first_frame != FirstFrame::Ready,
         preview: matches!(flyout.opening, Opening::Preview | Opening::Consumed),
         confirming: flyout.opening == Opening::ConfirmShutdown,
         prefs: flyout.settings.menu.clone(),
@@ -256,7 +357,7 @@ pub async fn set_menu_settings(app: AppHandle, prefs: MenuPrefs) -> Result<MenuS
     }
     let updated = snapshot(&flyout);
     if let Some(window) = app.get_webview_window("flyout") {
-        if window.is_visible().map_err(|e| e.to_string())? {
+        if flyout.is_opening_or_visible(&window)? {
             layout(&app, &window, &updated.prefs, flyout.opening)?;
         }
         window
@@ -269,16 +370,46 @@ pub async fn set_menu_settings(app: AppHandle, prefs: MenuPrefs) -> Result<MenuS
 fn show_flyout(app: &AppHandle, flyout: &mut Flyout, opening: Opening) -> Result<(), String> {
     let window = match app.get_webview_window("flyout") {
         Some(window) => window,
-        None => create_flyout(app)?,
+        None => {
+            flyout.first_frame = FirstFrame::Preloading;
+            create_flyout(app)?
+        }
     };
     layout(app, &window, &flyout.settings.menu, opening)?;
     flyout.revision += 1;
     flyout.opening = opening;
+    flyout.closing_revision = None;
     window
         .emit_to("flyout", "menu-changed", snapshot(flyout))
         .map_err(|e| e.to_string())?;
+    if flyout.first_frame == FirstFrame::Ready {
+        reveal(&window)?;
+    } else {
+        flyout.first_frame = FirstFrame::ShowWhenReady;
+    }
+    Ok(())
+}
+
+fn reveal(window: &WebviewWindow) -> Result<(), String> {
     window.show().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn flyout_ready(window: WebviewWindow, revision: u64) -> Result<(), String> {
+    if window.label() != "flyout" {
+        return Err("Only the flyout can signal readiness.".into());
+    }
+    let state = window.state::<Mutex<Flyout>>();
+    let mut flyout = state.lock().await;
+    if revision == flyout.revision {
+        let pending_open = flyout.first_frame == FirstFrame::ShowWhenReady;
+        flyout.first_frame = FirstFrame::Ready;
+        if pending_open {
+            reveal(&window)?;
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -300,7 +431,10 @@ pub async fn activate_action(
     }
     let state = window.state::<Mutex<Flyout>>();
     let mut flyout = state.lock().await;
-    if revision != flyout.revision || !window.is_visible().map_err(|e| e.to_string())? {
+    if revision != flyout.revision
+        || flyout.closing_revision.is_some()
+        || !window.is_visible().map_err(|e| e.to_string())?
+    {
         return Err("This flyout is no longer active.".into());
     }
     if !flyout
@@ -395,8 +529,10 @@ pub async fn toggle_flyout(app: AppHandle) -> Result<(), String> {
     let state = app.state::<Mutex<Flyout>>();
     let mut flyout = state.lock().await;
     match app.get_webview_window("flyout") {
-        Some(window) if window.is_visible().map_err(|e| e.to_string())? => {
-            flyout.dismiss(&window).await
+        Some(window)
+            if flyout.closing_revision.is_none() && flyout.is_opening_or_visible(&window)? =>
+        {
+            flyout.request_dismiss(&window).await
         }
         _ => show_flyout(&app, &mut flyout, Opening::Live),
     }
