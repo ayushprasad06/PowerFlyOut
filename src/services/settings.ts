@@ -21,6 +21,7 @@ export function menuFields(prefs: Preferences) {
     transparency: prefs.transparency,
     size: prefs.size,
     labels: prefs.labels,
+    accentIndicator: prefs.accentIndicator,
     animations: prefs.animations,
   };
 }

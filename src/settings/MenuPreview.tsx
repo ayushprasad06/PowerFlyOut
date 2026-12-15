@@ -22,6 +22,7 @@ export function MenuPreview({ prefs }: { prefs: Preferences }) {
           ))}
         </div>
         <div
+          data-indicator={prefs.accentIndicator ? prefs.position : undefined}
           className={`mini-flyout ${vertical ? "vertical" : ""}`}
           style={
             { "--opacity": 100 - prefs.transparency + "%", zoom: prefs.size / 100 } as CSSProperties
@@ -29,7 +30,7 @@ export function MenuPreview({ prefs }: { prefs: Preferences }) {
         >
           {items.map((id) => {
             const { icon: Icon, label } = actions[id];
-            const className = id === prefs.highlighted ? "mini-action selected" : "mini-action";
+            const className = id === prefs.highlighted ? "mini-action action-highlight" : "mini-action";
             return (
               <span key={id} className={className} aria-label={label}>
                 <Icon size={19} />

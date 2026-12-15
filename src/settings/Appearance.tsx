@@ -1,4 +1,4 @@
-import { Blend, Check, Monitor, Moon, Sparkles, Sun, Type } from "lucide-react";
+import { Blend, Check, Highlighter, Monitor, Moon, Sparkles, Sun, Type } from "lucide-react";
 import { Row, Switch } from "./Controls";
 import { MenuPreview } from "./MenuPreview";
 import type { PageProps } from "./preferences";
@@ -69,6 +69,17 @@ export function Appearance({ prefs, update }: PageProps) {
             label="Show button labels"
             on={prefs.labels}
             change={(labels) => update({ labels })}
+          />
+        </Row>
+        <Row
+          icon={Highlighter}
+          label="Accent indicator"
+          description="Show an accent-colored indicator on the highlighted power action."
+        >
+          <Switch
+            label="Accent indicator"
+            on={prefs.accentIndicator}
+            change={(accentIndicator) => update({ accentIndicator })}
           />
         </Row>
         <Row icon={Sparkles} label="Animations">

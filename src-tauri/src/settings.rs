@@ -23,11 +23,17 @@ pub struct MenuPrefs {
     #[serde(default = "medium_size")]
     pub size: u8,
     pub labels: bool,
+    #[serde(default = "default_accent_indicator", rename = "accentIndicator")]
+    pub accent_indicator: bool,
     pub animations: bool,
     pub position: String,
     pub order: Vec<String>,
     pub visible: Vec<String>,
     pub highlighted: String,
+}
+
+fn default_accent_indicator() -> bool {
+    true
 }
 
 fn medium_size() -> u8 {
@@ -104,6 +110,10 @@ impl MenuPrefs {
                 .get("showLabels")
                 .and_then(Value::as_bool)
                 .unwrap_or(true),
+            accent_indicator: fields
+                .get("accentIndicator")
+                .and_then(Value::as_bool)
+                .unwrap_or_else(default_accent_indicator),
             animations: fields
                 .get("animations")
                 .and_then(Value::as_bool)
@@ -126,6 +136,7 @@ impl MenuPrefs {
             ("showLabels", json!(self.labels)),
             ("transparency", json!(self.transparency)),
             ("powerMenuSize", json!(self.size)),
+            ("accentIndicator", json!(self.accent_indicator)),
             ("animations", json!(self.animations)),
         ] {
             fields.insert(key.into(), value);
@@ -285,6 +296,17 @@ mod tests {
         assert!(!MenuPrefs::read(&fields).confirm_restart);
         fields.insert("confirmShutdown".into(), json!("invalid"));
         assert!(!MenuPrefs::read(&fields).confirm);
+    }
+
+    #[test]
+    fn accent_indicator_defaults_on_and_preserves_off() {
+        let mut fields = Map::new();
+        let mut prefs = MenuPrefs::read(&fields);
+        assert!(prefs.accent_indicator);
+        prefs.accent_indicator = false;
+        prefs.write(&mut fields);
+        assert_eq!(fields["accentIndicator"], false);
+        assert!(!MenuPrefs::read(&fields).accent_indicator);
     }
 
     #[test]

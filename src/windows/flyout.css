@@ -50,7 +50,6 @@ body:has(.native-menu),
   width: calc(100% / var(--count));
   transform: translateX(calc(var(--selection) * 100%));
   border-radius: inherit;
-  background: light-dark(#dedede99, #62626299);
   pointer-events: none;
 }
 .native-menu[aria-orientation="vertical"] .selection {
@@ -72,7 +71,7 @@ body:has(.native-menu),
   border-radius: inherit;
   cursor: pointer;
 }
-.native-menu button:hover {
+.native-menu button:not([aria-pressed]):hover {
   background: light-dark(#0001, #fff1);
 }
 .native-menu .action-error {
