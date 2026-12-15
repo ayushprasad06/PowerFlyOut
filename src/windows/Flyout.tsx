@@ -73,6 +73,7 @@ function Buttons({ prefs, preview, revision, confirming, exitMs }: MenuSnapshot)
       aria-modal={confirming ? true : undefined}
       aria-label={confirming ? question : "Power menu"}
       aria-orientation={confirming ? undefined : vertical ? "vertical" : "horizontal"}
+      data-indicator={prefs.accentIndicator ? prefs.position : undefined}
       data-theme={prefs.theme}
       data-motion={prefs.animations}
       data-closing={exitMs > 0}
@@ -113,7 +114,7 @@ function Buttons({ prefs, preview, revision, confirming, exitMs }: MenuSnapshot)
           </>
         ) : (
           <>
-            <div className="selection" aria-hidden="true" />
+            <div className="selection action-highlight" aria-hidden="true" />
             {items.map((id) => {
               const { icon: Icon, label } = actions[id];
               return (
@@ -124,6 +125,9 @@ function Buttons({ prefs, preview, revision, confirming, exitMs }: MenuSnapshot)
                   aria-pressed={selected === id}
                   tabIndex={selected === id ? 0 : -1}
                   onFocus={() => select(id)}
+                  onMouseMove={(event) => {
+                    if (id !== selected) event.currentTarget.focus({ preventScroll: true });
+                  }}
                   onClick={() => void activate(id)}
                 >
                   <Icon size={Math.round((38 * prefs.size) / 100)} />

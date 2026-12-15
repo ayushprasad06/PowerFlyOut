@@ -1,1 +1,33 @@
 @import "tailwindcss";
+.settings-shell,
+.native-menu {
+  --accent: light-dark(#0067c0, #4cc2ff);
+}
+
+.action-highlight {
+  background: light-dark(#dededeb3, #626262b3);
+  outline: 1px solid light-dark(#00000017, #ffffff21);
+  outline-offset: -1px;
+}
+
+[data-indicator] .action-highlight::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  margin: auto;
+  width: var(--indicator-length, 24px);
+  height: var(--indicator-thickness, 3px);
+  border-radius: 99px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+:is([data-indicator="Left"], [data-indicator="Right"]) .action-highlight::after {
+  inset: 0 auto 0 0;
+  width: var(--indicator-thickness, 3px);
+  height: var(--indicator-length, 24px);
+}
+
+[data-indicator="Right"] .action-highlight::after {
+  inset: 0 0 0 auto;
+}

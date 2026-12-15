@@ -35,6 +35,7 @@ export const defaults = {
   transparency: 85,
   size: 100,
   labels: true,
+  accentIndicator: true,
   animations: true,
   position: "Center" as Position,
   order: defaultOrder,
