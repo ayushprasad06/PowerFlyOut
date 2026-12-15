@@ -8,7 +8,7 @@
 }
 
 .action-highlight {
-  background: light-dark(#dededeb3, #626262b3);
+  background: light-dark(#dededea6, #626262a6);
   outline: 1px solid light-dark(#00000017, #ffffff21);
   outline-offset: -1px;
 }

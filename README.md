@@ -15,7 +15,7 @@ See the [clean VM checklist](msix/TESTING.md) for compatibility checks.
 - Choose which actions appear, their order and the default selection.
 - Enable shutdown and restart confirmations independently.
 - Customize the Windows 11-inspired appearance, theme, transparency and placement.
-- Configure launch at sign-in and use the Copilot key on supported installations.
+- Configure launch at sign-in and use Win + C or the Copilot key on supported installations.
 
 ## Development
 
