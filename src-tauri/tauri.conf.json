@@ -36,9 +36,7 @@
     "license": "GPL-3.0-only",
     "resources": {
       "../LICENSE": "legal/LICENSE",
-      "../COPYRIGHT.md": "legal/COPYRIGHT.md",
       "../THIRD_PARTY_NOTICES.txt": "legal/THIRD_PARTY_NOTICES.txt",
-      "../PRIVACY.md": "legal/PRIVACY.md",
       "../SOURCE.md": "legal/SOURCE.md"
     },
     "icon": [

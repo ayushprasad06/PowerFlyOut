@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 mod actions;
+#[cfg(windows)]
+mod copilot;
 mod settings;
 mod shortcuts;
 mod startup;
 mod tray;
 mod windows;
 
+#[derive(Debug, PartialEq)]
 enum LaunchWindow {
     Settings,
     Flyout,
@@ -26,23 +29,58 @@ fn launch_window(app: &tauri::AppHandle, target: LaunchWindow) {
     });
 }
 
-fn route_launch(app: &tauri::AppHandle, args: Vec<String>) {
-    if args.iter().any(|arg| arg == "--startup") {
-        return;
-    }
+fn launch_target(args: &[String]) -> Option<LaunchWindow> {
     // Copilot sends a second URI on key release. Opening again would steal focus.
     if args.iter().any(|arg| {
-        arg.trim_end_matches('/')
-            .eq_ignore_ascii_case("powerflyout-demo://release")
+        arg == "--startup"
+            || arg
+                .trim_end_matches('/')
+                .eq_ignore_ascii_case("powerflyout://release")
     }) {
-        return;
+        return None;
     }
-    let target = if args.iter().any(|arg| arg == "--settings") {
-        LaunchWindow::Settings
+    // An explicit provider URI takes precedence over the Settings launch argument.
+    if args.iter().any(|arg| {
+        arg.trim_end_matches('/')
+            .eq_ignore_ascii_case("powerflyout://flyout")
+    }) {
+        return Some(LaunchWindow::Flyout);
+    }
+    if args.iter().any(|arg| arg == "--settings") {
+        Some(LaunchWindow::Settings)
     } else {
-        LaunchWindow::Flyout
-    };
-    launch_window(app, target);
+        Some(LaunchWindow::Flyout)
+    }
+}
+
+fn route_launch(app: &tauri::AppHandle, args: Vec<String>) {
+    if let Some(target) = launch_target(&args) {
+        launch_window(app, target);
+    }
+}
+
+#[test]
+fn initial_and_forwarded_activations_share_routing() {
+    use LaunchWindow::{Flyout, Settings};
+    assert_eq!(
+        launch_target(&["--settings".into(), "powerflyout://flyout/".into()]),
+        Some(Flyout)
+    );
+    for (argument, expected) in [
+        ("", Some(Flyout)),
+        ("--settings", Some(Settings)),
+        ("--startup", None),
+        ("powerflyout://flyout/", Some(Flyout)),
+        ("powerflyout://release/", None),
+        ("PowerFlyOut://Release", None),
+    ] {
+        let mut args = vec!["powerflyout.exe".to_string()];
+        if !argument.is_empty() {
+            args.push(argument.to_string());
+        }
+        assert_eq!(launch_target(&args), expected);
+        assert_eq!(launch_target(&args[1..]), expected);
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

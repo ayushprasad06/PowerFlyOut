@@ -6,6 +6,39 @@ CODE_OF_CONDUCT.md. Direct reports to admins require an eligible public
 organization repository. On personal repositories use GitHub Support for
 platform abuse. Never request sensitive details in issues.
 
+## Windows x64 packaging
+
+Store product [9MT65GVFD44Q](https://apps.microsoft.com/detail/9MT65GVFD44Q)
+uses AyushPrasad.PowerFlyOut, publisher CN=8EFDE5AB-ABD4-4BC3-844A-2A17D5B49731
+and display name Ayush Prasad. The family AyushPrasad.PowerFlyOut_remt1w4ar1fj8
+has application IDs App and Settings. Only App registers the startup task,
+powerflyout protocol and Copilot provider. Both entries share the executable.
+
+For private testing keep application version 0.1.0 and package 1.0.0.0.
+Synchronize to 1.0.0 before publication. Increase subsequent Store package
+versions monotonically with the fourth field reserved at zero.
+
+Build once on an x64 Windows host with SDK 10.0.26100.0, from the repository
+root. Run the packaging modes separately against that same fresh build.
+
+```powershell
+npm ci
+npm run build
+cargo build --release --locked --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
+.\msix\Package.ps1 -Mode Local
+.\msix\Package.ps1 -Mode Store
+```
+
+Stop at any failed step. Local writes to D:\PowerFlyOut-Testing. It creates
+or reuses a local non-exportable signing key in CurrentUser\My and exports
+only the public CER. Never submit the local package or share private keys.
+Store writes an unsigned package to src-tauri/target/release/bundle/store
+without accessing the certificate store. Neither mode changes device trust,
+installs an app or uploads files. Follow [VM checks](msix/TESTING.md) and
+review the runFullTrust justification and Store certification requirements.
+Use separate snapshots for local and Store builds sharing a package family.
+The previous package is a separate installation. Do not remove its data.
+
 ## Review distribution rights
 
 - Check the actual Windows target and compiler version. The initial notice
@@ -36,9 +69,8 @@ platform abuse. Never request sensitive details in issues.
    from a clean commit. Never reuse a tag for different binaries.
 2. In a clean checkout of that tag, record the commit, target, toolchain
    versions, build flags and commands. Run the README build and contribution
-   checks. Build the intended installers from the same checkout. The local
-   MSIX demo script signs and installs the app. Use isolated staging for
-   verification and keep private keys outside the archive.
+   checks. Build installers from that checkout using the steps above.
+   Keep private keys outside the archive.
 3. Start with `git archive --format=zip --output=project.zip vVERSION`.
    Unpack it into a clean staging directory. Add exact dependency sources
    and required modifications, build scripts, installation instructions
@@ -52,8 +84,9 @@ platform abuse. Never request sensitive details in issues.
    machine. Package it as `PowerFlyOut-VERSION-source.zip`. List SHA-256
    checksums, the exact commit and the mapping from binaries to source
    in the release notes. Check each installer and portable archive for
-   legal/LICENSE, COPYRIGHT.md, THIRD_PARTY_NOTICES.txt, PRIVACY.md and
-   SOURCE.md together in the legal folder. Verify About works offline.
+   LICENSE, THIRD_PARTY_NOTICES.txt and SOURCE.md in the legal folder.
+   Verify About links open the published tag in the browser. Set GITHUB_REF_TYPE
+   to tag and GITHUB_REF_NAME to the actual tag for manual release builds.
 5. When authorized to release, attach the matching source archive alongside
    each binary on the same GitHub release with equivalent free access.
    Verify the download links and keep source available while providing
