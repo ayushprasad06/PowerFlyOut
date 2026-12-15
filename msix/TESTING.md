@@ -44,9 +44,12 @@ a Store copy. The test app version is 0.1.0 and the MSIX version is 1.0.0.0.
   create the tray icon without opening either window.
 - In the packaged VM open powerflyout://flyout/ via Run, dismiss with Escape,
   then open powerflyout://release/ and verify the flyout stays closed.
-- On eligible Windows 11 hardware select PowerFlyOut in the Copilot key
-  picker. Check tap, hold and release. A VM without key passthrough cannot
-  establish physical-key support. Windows 10 has no Copilot key picker.
+- On supported Windows 11 builds, open Windows Settings from Shortcuts and
+  select PowerFlyOut in the Copilot key picker. Return and verify Configured
+  and Active. Test Win + C with no dedicated key. Where available, also test
+  tap, hold and release on the physical key. Switch to Search and verify
+  Not configured on return. On Windows 10 verify Not supported and test
+  the custom shortcut.
 
 Never select an action in the power menu during these checks. Report missing
 runtime DLLs, OS-specific behavior and activation differences with the OS build.

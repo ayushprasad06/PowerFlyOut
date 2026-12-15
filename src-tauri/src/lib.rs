@@ -9,6 +9,7 @@ mod shortcuts;
 mod startup;
 mod tray;
 mod windows;
+mod windows_shortcut;
 
 #[derive(Debug, PartialEq)]
 enum LaunchWindow {
@@ -101,6 +102,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             shortcuts::record_shortcut,
+            windows_shortcut::windows_shortcut_status,
+            windows_shortcut::open_keyboard_settings,
             windows::get_shortcut,
             windows::set_shortcut,
             startup::get_startup,

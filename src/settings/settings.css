@@ -270,8 +270,7 @@
 .pref-row,
 .action-row,
 .link-row,
-.key-row,
-.recorder-row {
+.key-row {
   display: flex;
   align-items: center;
   gap: 13px;
@@ -286,7 +285,6 @@
   font-weight: 400;
 }
 .row-copy p,
-.recorder-row p,
 .section-note,
 .memory-card p,
 .position-picker p {
@@ -698,22 +696,119 @@
   margin: 5px 0 13px;
   font-size: 13px;
 }
-.settings-shell .copilot-requirements {
+.shortcut-card {
+  border-radius: 12px;
+}
+.shortcut-line,
+.shortcut-note {
   display: flex;
-  gap: 6px;
-  margin-top: 12px;
+  align-items: center;
+  gap: 10px;
+}
+.shortcut-line {
+  flex-wrap: wrap;
+}
+.shortcut-copy {
+  flex: 1 1 175px;
+}
+.shortcut-line p {
+  margin: 4px 0 0;
+}
+.settings-shell select {
+  display: inline-flex;
+  align-items: center;
+  padding-block: 0;
+  line-height: 1.4;
+  max-width: 100%;
+  field-sizing: content;
+}
+.settings-shell select::picker-icon {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 8px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+/* Prefer below the control, flipping above only when the picker won't fit. */
+.settings-shell select,
+.settings-shell select::picker(select) {
+  appearance: base-select;
+}
+.settings-shell select::picker(select) {
+  position-area: bottom span-left;
+  justify-self: end;
+  position-try-fallbacks: flip-block;
+  position-try-order: normal;
+  width: max-content;
+  min-width: anchor-size(width);
+  max-width: calc(100vw - 16px);
+  max-height: min(320px, 45dvh);
+  overflow: auto;
+  margin: 5px 0;
+  padding: 4px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px #0003;
+}
+.settings-shell option {
+  padding: 6px 10px;
+  border-radius: 5px;
+}
+.settings-shell option:checked {
+  background: var(--tint);
+}
+.settings-shell option:hover {
+  background: var(--hover);
+}
+.shortcut-line .preview-btn,
+.settings-shell select {
+  border-radius: 8px;
+  min-height: 37px;
+  margin-left: auto;
+}
+.shortcut-note,
+.shortcut-line[data-status] {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 17px;
+}
+.shortcut-note {
   font-size: 13px;
+  color: var(--muted);
 }
-.copilot-requirements svg {
-  flex-shrink: 0;
-  margin-top: 2px;
+.shortcut-badge {
+  display: inline-block;
+  margin-left: 5px;
+  background: light-dark(#dcf5e4, #00482488);
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 7px;
 }
-.recorder-row,
+.shortcut-badge,
+.shortcut-line[data-status="configured"] > svg {
+  color: light-dark(#08743a, #46e58a);
+}
+.shortcut-line[data-status="unconfigured"] > svg {
+  color: light-dark(#ae5100, #ffa44c);
+}
+.shortcut-card .windows-keys {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+  gap: 9px;
+}
+.shortcut-card .windows-keys kbd {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 15px;
+  background: var(--raised);
+}
 .key-row {
   justify-content: space-between;
-}
-.recorder-row strong {
-  font-size: 13px;
 }
 .keycaps {
   flex-wrap: wrap;
@@ -1035,9 +1130,6 @@
   .row-copy {
     min-width: 85px;
   }
-  .recorder-row {
-    flex-wrap: wrap;
-  }
   .theme-grid {
     gap: 5px;
   }
@@ -1055,7 +1147,6 @@
   }
 }
 
-.shortcut-picker,
 .record-tools,
 .shortcut-input {
   display: flex;
