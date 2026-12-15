@@ -397,6 +397,32 @@ fn show_flyout(app: &AppHandle, flyout: &mut Flyout, opening: Opening) -> Result
 }
 
 fn reveal(window: &WebviewWindow) -> Result<(), String> {
+    #[cfg(windows)]
+    if let Some(settings) = window.app_handle().get_webview_window("main") {
+        let flyout = window.clone();
+        // Show and activate in one UI-thread turn so Settings cannot sit above the menu.
+        return window
+            .run_on_main_thread(move || {
+                use ::windows::Win32::UI::WindowsAndMessaging::{
+                    BringWindowToTop, GetForegroundWindow,
+                };
+                let from_settings = settings
+                    .hwnd()
+                    .is_ok_and(|hwnd| hwnd == unsafe { GetForegroundWindow() });
+                if let Err(error) = flyout.show() {
+                    eprintln!("Failed to show flyout: {error}");
+                    return;
+                }
+                if from_settings && let Ok(hwnd) = flyout.hwnd() {
+                    // Both windows belong to this thread. Leave other applications alone.
+                    let _ = unsafe { BringWindowToTop(hwnd) };
+                }
+                if let Err(error) = flyout.set_focus() {
+                    eprintln!("Failed to focus flyout: {error}");
+                }
+            })
+            .map_err(|e| e.to_string());
+    }
     window.show().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())
 }
@@ -610,7 +636,7 @@ pub fn open_settings(app: &AppHandle) -> Result<(), String> {
         .find(|window| window.label == "main")
         .ok_or("Settings window configuration missing")?;
 
-    WebviewWindowBuilder::from_config(app, config)
+    let settings = WebviewWindowBuilder::from_config(app, config)
         .map_err(|e| e.to_string())?
         .on_new_window(|url, _| {
             if url.scheme() == "https"
@@ -628,6 +654,8 @@ pub fn open_settings(app: &AppHandle) -> Result<(), String> {
         .build()
         .map_err(|e| e.to_string())?;
 
+    #[cfg(windows)]
+    crate::copilot::register(&settings);
     Ok(())
 }
 
