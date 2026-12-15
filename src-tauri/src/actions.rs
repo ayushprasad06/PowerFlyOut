@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 #[cfg(windows)]
 use ::windows::Win32::System::Shutdown::{EWX_POWEROFF, EWX_REBOOT, EXIT_WINDOWS_FLAGS};
 use serde::Deserialize;

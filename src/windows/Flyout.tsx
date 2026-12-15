@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";

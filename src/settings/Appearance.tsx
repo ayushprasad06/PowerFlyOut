@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { Blend, Check, Highlighter, Monitor, Moon, Sparkles, Sun, Type } from "lucide-react";
 import { Row, Switch } from "./Controls";
 import { MenuPreview } from "./MenuPreview";

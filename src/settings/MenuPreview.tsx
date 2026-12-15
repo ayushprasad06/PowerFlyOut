@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { CSSProperties } from "react";
 import { Monitor } from "lucide-react";
 import { actions, type Preferences } from "./preferences";

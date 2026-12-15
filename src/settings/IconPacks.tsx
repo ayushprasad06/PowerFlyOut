@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { Coffee, LockKeyhole, Moon, Power, RotateCw } from "lucide-react";
 import { chai, coffee } from "./project";
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { useEffect, useRef, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 

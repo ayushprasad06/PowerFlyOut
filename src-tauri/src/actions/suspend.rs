@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::{PowerAction, privilege::ShutdownPrivilege};
 use windows::Win32::System::Power::{
     GetPwrCapabilities, SYSTEM_POWER_CAPABILITIES, SetSuspendState,
