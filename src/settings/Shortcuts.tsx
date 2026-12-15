@@ -4,8 +4,8 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ExternalLink, Info, Keyboard, Pencil, RotateCcw, X } from "lucide-react";
-import { Dialog, Row, Switch } from "./Controls";
+import { CircleAlert, CircleCheck, Command, Info, Keyboard, RotateCcw, X } from "lucide-react";
+import { Dialog } from "./Controls";
 import { defaults, type Preferences } from "./preferences";
 
 const presets = [defaults.shortcut, ["Alt", "Space"], ["Alt", "X"], ["Alt", "P"], ["Ctrl", "Space"]];
@@ -131,63 +131,112 @@ function ShortcutRecorder({ prefs, busy, error, change, clearError, close }: Sho
   );
 }
 
+const statuses = {
+  checking: ["Checking configuration…", ""],
+  configured: ["Configured", "PowerFlyOut is assigned to the Windows shortcut."],
+  unconfigured: ["Not configured", "Set up PowerFlyOut in Windows Settings."],
+  unsupported: ["Not supported", "Use a custom shortcut on this Windows version."],
+  unknown: ["Status unavailable", "Check the assignment in Windows Settings."],
+};
+
+function WindowsShortcut() {
+  const [status, setStatus] = useState<keyof typeof statuses>("checking");
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let request = 0;
+    function refresh() {
+      const id = ++request;
+      invoke<keyof typeof statuses>("windows_shortcut_status")
+        .then((next) => { if (id === request) setStatus(next); })
+        .catch(() => { if (id === request) setStatus("unknown"); });
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      request++;
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  const [title, detail] = statuses[status];
+  const Icon = status === "configured" ? CircleCheck : status === "unconfigured" ? CircleAlert : Info;
+  return (
+    <>
+      <h2>Windows shortcut {status !== "unsupported" && <span className="shortcut-badge">Recommended</span>}</h2>
+      <div className="info-panel shortcut-card">
+        <div className="shortcut-line">
+          <Keyboard size={21} aria-hidden="true" />
+          <div>
+            <strong>Native Windows integration</strong>
+            <p>Open PowerFlyOut using Win + C or your dedicated Copilot key.</p>
+          </div>
+        </div>
+        <div className="keycaps windows-keys">
+          <kbd>Win</kbd> + <kbd>C</kbd> or <kbd>Copilot key</kbd>
+        </div>
+        <div className="shortcut-line" role="status" data-status={status}>
+          <Icon size={18} aria-hidden="true" />
+          <div className="shortcut-copy">
+            <strong>{title}</strong>
+            {detail && <p>{detail}</p>}
+            {status === "unconfigured" && (
+              <p title="Choose Open an app, then PowerFlyOut.">
+                If PowerFlyOut isn’t listed, install the Store or signed MSIX version.
+              </p>
+            )}
+          </div>
+          {status === "configured" && <span className="shortcut-badge">Active</span>}
+          {status !== "unsupported" && (
+            <button className="preview-btn" onClick={() => {
+              setFailed(false);
+              void invoke("open_keyboard_settings").catch(() => setFailed(true));
+            }}>Open Windows Settings</button>
+          )}
+        </div>
+        {failed && <p role="alert">Open Windows Settings and search for “Customize Copilot key”.</p>}
+      </div>
+    </>
+  );
+}
+
 export function Shortcuts(props: ShortcutProps) {
   const { prefs, busy, change, error, clearError } = props;
   const [recording, record] = useState(false);
-  const selected = presets.find((keys) => keys.join("+") === prefs.shortcut.join("+"));
-  const disabled = busy || (!prefs.shortcutEnabled && !error);
   function openRecorder() {
     clearError();
     record(true);
   }
   return (
     <>
-      <h2>Activation shortcut</h2>
-      <div className="row-group">
-        <Row icon={Keyboard} label="Enable keyboard shortcut">
-          <Switch label="Enable keyboard shortcut" on={prefs.shortcutEnabled} disabled={busy}
-            change={(enabled) => void change(prefs.shortcut, enabled)} />
-        </Row>
-        <div className="recorder-row">
-          <Keycaps keys={prefs.shortcut} />
-          <div className="shortcut-picker">
-            <select aria-label="Activation shortcut" disabled={disabled}
-              value={selected?.join("+") ?? "custom"}
-              onChange={(event) => {
-                if (event.target.value === "custom") openRecorder();
-                else void change(event.target.value.split("+"), true);
-              }}>
-              {presets.map((keys) => (
-                <option key={keys.join("+")} value={keys.join("+")}>
-                  {keys.join(" + ")}{keys === defaults.shortcut ? " (Default)" : ""}
-                </option>
-              ))}
-              <option value="custom">Custom</option>
-            </select>
-            <button className="fl-btn" aria-label="Record custom shortcut" title="Record custom shortcut"
-              disabled={disabled} onClick={openRecorder}><Pencil size={15} /></button>
+      <WindowsShortcut />
+      <h2>Custom shortcut</h2>
+      <div className="info-panel shortcut-card">
+        <div className="shortcut-line">
+          <Command size={20} aria-hidden="true" />
+          <div className="shortcut-copy">
+            <strong>Keyboard shortcut</strong>
+            <p>Use your preferred keyboard combination.</p>
           </div>
+          <select aria-label="Keyboard shortcut" disabled={busy}
+            value={prefs.shortcutEnabled ? prefs.shortcut.join("+") : "off"}
+            onChange={({ target: { value } }) => {
+              if (value === "custom") openRecorder();
+              else if (value === "off") void change(prefs.shortcut, false);
+              else void change(value.split("+"), true);
+            }}>
+            <option value="off">Off</option>
+            {presets.map((keys) => (
+              <option key={keys.join("+")} value={keys.join("+")}>{keys.join(" + ")}</option>
+            ))}
+            {!presets.some((keys) => keys.join("+") === prefs.shortcut.join("+")) &&
+              <option value={prefs.shortcut.join("+")}>{prefs.shortcut.join(" + ")}</option>}
+            <option value="custom">Custom</option>
+          </select>
         </div>
+        <div className="shortcut-note">Available on Windows 10 and Windows 11.</div>
       </div>
       {recording ? (
         <ShortcutRecorder {...props} close={() => { clearError(); record(false); }} />
       ) : error && <p role="alert">{error}</p>}
-      <h2>Copilot key</h2>
-      <div className="info-panel">
-        <strong>Native Copilot key integration</strong>
-        <p>
-          In Windows Settings, go to Bluetooth &amp; devices → Keyboard → Customize Copilot key on
-          keyboard → Open an app → PowerFlyOut.
-        </p>
-        <a className="fl-btn" href="ms-settings:personalization-textinput-copilot-hardwarekey">
-          Configure in Windows Settings <ExternalLink size={14} />
-        </a>
-      </div>
-      <p className="copilot-requirements">
-        <Info size={15} aria-hidden="true" />
-        Requires a dedicated Copilot key and PowerFlyOut installed from the Microsoft Store or an
-        MSIX package.
-      </p>
       <h2>Keyboard navigation</h2>
       <div className="row-group">
         {navigation.map(({ title, keys }) => (

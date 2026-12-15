@@ -58,7 +58,7 @@ const pages = [
   {
     name: "Shortcuts",
     icon: Keyboard,
-    description: "Choose how you open and navigate the power menu.",
+    description: "Choose how you open your power menu.",
   },
   {
     name: "Performance",
