@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { Snowflake, LockKeyhole, LogOut, Moon, Power, RotateCw } from "lucide-react";
 
 export const actions = {

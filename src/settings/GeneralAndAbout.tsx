@@ -1,9 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 import {
   AppWindow,
   ArrowUpRight,
   CodeXml,
+  FileText,
   Flag,
   RotateCcw,
+  Scale,
   ShieldCheck,
 } from "lucide-react";
 import type { StartupStatus } from "../services/settings";
@@ -14,7 +19,7 @@ import { MenuPreview } from "./MenuPreview";
 import { Row, Switch } from "./Controls";
 import { Keycaps } from "./Shortcuts";
 import type { PageProps } from "./preferences";
-import { bugReportUrl, github, linkedin, repository } from "./project";
+import { bugReportUrl, documents, github, linkedin, repository } from "./project";
 
 export function About() {
   return (
@@ -51,11 +56,30 @@ export function About() {
         </a>
       </div>
 
+      <h2>Legal information</h2>
+      <div className="row-group">
+        <a className="link-row" href={documents + "LICENSE"} target="_blank" rel="noreferrer">
+          <Scale /> Software license <ArrowUpRight />
+        </a>
+        <a className="link-row" href={documents + "THIRD_PARTY_NOTICES.txt"} target="_blank" rel="noreferrer">
+          <FileText /> Third-party licenses <ArrowUpRight />
+        </a>
+        <a className="link-row" href={documents + "PRIVACY.md"} target="_blank" rel="noreferrer">
+          <ShieldCheck /> Privacy policy <ArrowUpRight />
+        </a>
+        <a className="link-row" href={documents + "SOURCE.md"} target="_blank" rel="noreferrer">
+          <CodeXml /> Corresponding source <ArrowUpRight />
+        </a>
+      </div>
+
       <h2>Support development</h2>
       <p className="support-note">
         PowerFlyOut is free and open source. If you enjoy using it, you can support future updates.
       </p>
       <SupportLinks />
+      <footer className="about-footer">
+        Copyright © 2026 Ayush Prasad. Licensed under GNU GPL v3.
+      </footer>
     </>
   );
 }

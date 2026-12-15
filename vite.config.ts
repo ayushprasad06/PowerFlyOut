@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -7,6 +10,11 @@ const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  define: {
+    "import.meta.env.DOCUMENT_REF": JSON.stringify(
+      process.env.GITHUB_REF_TYPE === "tag" ? process.env.GITHUB_REF_NAME : "HEAD",
+    ),
+  },
 
   // Keep Rust errors visible while Vite reloads.
   clearScreen: false,

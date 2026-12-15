@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { invoke } from "@tauri-apps/api/core";
 import type { Preferences } from "../settings/preferences";
 

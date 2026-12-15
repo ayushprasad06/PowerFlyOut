@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Ayush Prasad
+# SPDX-License-Identifier: GPL-3.0-only
+
 $ErrorActionPreference = 'Stop'
 $name = 'Ayush.PowerFlyOutDemo'
 $subject = 'CN=PowerFlyOut Local Demo'
@@ -22,6 +25,10 @@ $stage = Join-Path $state ([guid]::NewGuid().ToString())
 $msix = Join-Path $state 'PowerFlyOut.msix'
 New-Item -ItemType Directory -Path "$stage\Assets","$stage\Public" -Force | Out-Null
 Copy-Item $exe $stage
+$legal = New-Item -ItemType Directory -Path "$stage\legal"
+foreach ($file in 'LICENSE', 'COPYRIGHT.md', 'THIRD_PARTY_NOTICES.txt', 'PRIVACY.md', 'SOURCE.md') {
+    Copy-Item -LiteralPath (Join-Path "$PSScriptRoot\.." $file) -Destination $legal.FullName
+}
 Copy-Item "$PSScriptRoot\AppxManifest.xml" $stage
 Set-Content "$stage\Public\demo.txt" 'PowerFlyOut demo'
 Add-Type -AssemblyName System.Drawing

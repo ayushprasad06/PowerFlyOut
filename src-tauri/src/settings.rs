@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::{fs, io::ErrorKind, path::PathBuf};

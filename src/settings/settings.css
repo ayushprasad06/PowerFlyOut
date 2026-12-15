@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 Ayush Prasad */
+/* SPDX-License-Identifier: GPL-3.0-only */
+
 /* light-dark() follows the system until the user picks an explicit theme. */
 .settings-shell {
   color-scheme: light dark;
@@ -812,6 +815,13 @@
 }
 .link-row:is(:hover, :focus-visible) > svg:last-child {
   color: var(--accent);
+}
+.about-footer {
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
 }
 .settings-shell .support-note {
   font-size: 13px;

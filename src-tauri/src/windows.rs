@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 use crate::actions::{ConfirmationStep, Opening, PowerAction, check_suspend_available};
 use crate::settings::{MenuPrefs, Settings};
 use serde::Serialize;

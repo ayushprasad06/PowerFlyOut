@@ -1,6 +1,12 @@
 {
   "name": "powerflyout",
   "private": true,
+  "author": "Ayush Prasad",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayushprasad06/PowerFlyOut.git"
+  },
   "version": "0.1.0",
   "type": "module",
   "scripts": {

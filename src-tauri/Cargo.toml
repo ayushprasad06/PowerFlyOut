@@ -1,8 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Ayush Prasad
+# SPDX-License-Identifier: GPL-3.0-only
+
 [package]
 name = "powerflyout"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "A lightweight, customizable power menu for Windows 11"
+authors = ["Ayush Prasad"]
+license = "GPL-3.0-only"
+repository = "https://github.com/ayushprasad06/PowerFlyOut"
 edition = "2024"
 
 [lib]

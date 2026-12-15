@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ayush Prasad
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { useEffect, useState } from "react";
 import { Focus, GripVertical, Maximize, RotateCcw } from "lucide-react";
 import { Row, Switch } from "./Controls";
