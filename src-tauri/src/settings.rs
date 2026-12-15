@@ -22,7 +22,12 @@ pub struct MenuPrefs {
     #[serde(default, rename = "confirmRestart")]
     pub confirm_restart: bool,
     pub theme: String,
+    // Keep the original transparency key for existing Acrylic preferences.
     pub transparency: u8,
+    #[serde(rename = "standardTransparency")]
+    pub standard_transparency: u8,
+    #[serde(rename = "acrylicEnabled")]
+    pub acrylic_enabled: bool,
     #[serde(default = "medium_size")]
     pub size: u8,
     pub labels: bool,
@@ -107,8 +112,17 @@ impl MenuPrefs {
             transparency: fields
                 .get("transparency")
                 .and_then(Value::as_i64)
-                .unwrap_or(85)
+                .unwrap_or(50)
                 .clamp(0, 100) as u8,
+            standard_transparency: fields
+                .get("standardTransparency")
+                .and_then(Value::as_i64)
+                .unwrap_or(57)
+                .clamp(0, 100) as u8,
+            acrylic_enabled: fields
+                .get("acrylicEnabled")
+                .and_then(Value::as_bool)
+                .unwrap_or(true),
             labels: fields
                 .get("showLabels")
                 .and_then(Value::as_bool)
@@ -138,6 +152,8 @@ impl MenuPrefs {
             ("defaultAction", json!(self.highlighted)),
             ("showLabels", json!(self.labels)),
             ("transparency", json!(self.transparency)),
+            ("standardTransparency", json!(self.standard_transparency)),
+            ("acrylicEnabled", json!(self.acrylic_enabled)),
             ("powerMenuSize", json!(self.size)),
             ("accentIndicator", json!(self.accent_indicator)),
             ("animations", json!(self.animations)),
@@ -299,6 +315,28 @@ mod tests {
         assert!(!MenuPrefs::read(&fields).confirm_restart);
         fields.insert("confirmShutdown".into(), json!("invalid"));
         assert!(!MenuPrefs::read(&fields).confirm);
+    }
+
+    #[test]
+    fn transparency_defaults_migration_and_independent_values() {
+        let mut fields = Map::new();
+        let defaults = MenuPrefs::read(&fields);
+        assert!(defaults.acrylic_enabled);
+        assert_eq!(
+            (defaults.transparency, defaults.standard_transparency),
+            (50, 57)
+        );
+        fields.insert("transparency".into(), json!(78));
+        let mut prefs = MenuPrefs::read(&fields);
+        assert_eq!((prefs.transparency, prefs.standard_transparency), (78, 57));
+        prefs.acrylic_enabled = false;
+        prefs.standard_transparency = 42;
+        prefs.write(&mut fields);
+        assert_eq!(MenuPrefs::read(&fields), prefs);
+        fields.insert("standardTransparency".into(), json!(-1));
+        assert_eq!(MenuPrefs::read(&fields).standard_transparency, 0);
+        fields.insert("standardTransparency".into(), json!(110));
+        assert_eq!(MenuPrefs::read(&fields).standard_transparency, 100);
     }
 
     #[test]

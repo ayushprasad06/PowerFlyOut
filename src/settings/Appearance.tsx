@@ -1,10 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Ayush Prasad
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { Blend, Check, Highlighter, Monitor, Moon, Sparkles, Sun, Type } from "lucide-react";
-import { Row, Switch } from "./Controls";
+import { useContext, useEffect, useState } from "react";
+import { Blend, Check, CircleAlert, Highlighter, Layers, Monitor, Moon, Sparkles, Sun, Type } from "lucide-react";
+import { Dialog, Row, Switch } from "./Controls";
 import { MenuPreview } from "./MenuPreview";
-import type { PageProps } from "./preferences";
+import { AcrylicContext, menuSurface, type AcrylicStatus, type PageProps } from "./preferences";
+
+const blurWarning: Record<Exclude<AcrylicStatus, "available">, string> = {
+  energySaver: "Turn off Energy Saver in Windows Settings to use it.",
+  transparencyOff: "Turn on Transparency effects in Windows Settings to use it.",
+  both: "Turn off Energy Saver and turn on Transparency effects in Windows Settings to use it.",
+  highContrast: "The menu uses a solid background while a contrast theme is active.",
+  unavailable: "The menu is using standard transparency.",
+};
 
 const themes = [
   { name: "Light", icon: Sun },
@@ -13,7 +22,16 @@ const themes = [
 ] as const;
 
 export function Appearance({ prefs, update }: PageProps) {
-  const preset = [15, 50, 85].includes(prefs.transparency) ? prefs.transparency : "custom";
+  const status = useContext(AcrylicContext);
+  const [confirmOff, setConfirmOff] = useState(false);
+  const { acrylic, level } = menuSurface(prefs, status);
+  useEffect(() => {
+    if (!acrylic) setConfirmOff(false);
+  }, [acrylic]);
+  const levels = acrylic ? [15, 50, 85] : [17, 57, 86];
+  const preset = levels.includes(level) ? level : "custom";
+  const setLevel = (value: number) =>
+    update(acrylic ? { transparency: value } : { standardTransparency: value });
   return (
     <>
       <h2>Theme</h2>
@@ -39,17 +57,24 @@ export function Appearance({ prefs, update }: PageProps) {
         ))}
       </div>
       <h2>Menu appearance</h2>
+      {status !== "available" && (
+        <div className="acrylic-warning" role="status">
+          <CircleAlert size={18} aria-hidden="true" />
+          <span>Acrylic blur is unavailable. {blurWarning[status]}</span>
+        </div>
+      )}
       <div className="row-group">
         <Row icon={Blend} label="Transparency">
           <div className="range-wrap">
             <select
               aria-label="Transparency preset"
               value={preset}
-              onChange={(event) => update({ transparency: Number(event.target.value) })}
+              disabled={status === "highContrast"}
+              onChange={(event) => setLevel(Number(event.target.value))}
             >
-              <option value={15}>Low</option>
-              <option value={50}>Medium</option>
-              <option value={85}>High</option>
+              <option value={levels[0]}>Low</option>
+              <option value={levels[1]}>Medium</option>
+              <option value={levels[2]}>High</option>
               {preset === "custom" && (
                 <option value="custom" disabled>
                   Custom
@@ -61,11 +86,24 @@ export function Appearance({ prefs, update }: PageProps) {
               min="0"
               max="100"
               aria-label="Transparency"
-              value={prefs.transparency}
-              onChange={(e) => update({ transparency: Number(e.target.value) })}
+              value={level}
+              disabled={status === "highContrast"}
+              onChange={(e) => setLevel(Number(e.target.value))}
             />
-            <output>{prefs.transparency}%</output>
+            <output>{level}%</output>
           </div>
+        </Row>
+        <Row
+          icon={Layers}
+          label={<>Acrylic blur <span className="shortcut-badge">Recommended</span></>}
+          description="Blur the background behind the power menu."
+        >
+          <Switch
+            label="Acrylic blur"
+            on={acrylic}
+            disabled={status !== "available"}
+            change={(on) => on ? update({ acrylicEnabled: true }) : setConfirmOff(true)}
+          />
         </Row>
         <Row icon={Type} label="Show button labels">
           <Switch
@@ -94,6 +132,21 @@ export function Appearance({ prefs, update }: PageProps) {
         </Row>
       </div>
       <MenuPreview prefs={prefs} />
+      {confirmOff && (
+        <Dialog title="Turn off Acrylic blur?" close={() => setConfirmOff(false)}>
+          <p>
+            The developer recommends keeping Acrylic blur on. Turning it off will
+            switch the power menu to standard transparency.
+          </p>
+          <div className="dialog-actions">
+            <button className="fl-btn" onClick={() => {
+              update({ acrylicEnabled: false });
+              setConfirmOff(false);
+            }}>Yes</button>
+            <button className="preview-btn" data-default onClick={() => setConfirmOff(false)}>No</button>
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }

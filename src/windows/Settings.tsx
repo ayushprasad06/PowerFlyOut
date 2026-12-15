@@ -36,7 +36,7 @@ import { Dialog, Row, Switch } from "../settings/Controls";
 import { PowerMenu } from "../settings/PowerMenu";
 import { Shortcuts } from "../settings/Shortcuts";
 import { TitleBar } from "../settings/TitleBar";
-import { defaults, type Preferences } from "../settings/preferences";
+import { AcrylicContext, defaults, type AcrylicStatus, type Preferences } from "../settings/preferences";
 import "../settings/settings.css";
 
 const pages = [
@@ -74,6 +74,7 @@ const defaultMenu = menuFields(defaults);
 export default function Settings() {
   const [page, setPage] = useState<Page>("General");
   const [prefs, setPrefs] = useState(defaults);
+  const [acrylicStatus, setAcrylicStatus] = useState<AcrylicStatus>("unavailable");
   const [loaded, setLoaded] = useState(false);
   const latestPrefs = useRef(defaults);
   const savedMenu = useRef(defaultMenu);
@@ -119,9 +120,16 @@ export default function Settings() {
     }
     refreshStartup();
     window.addEventListener("focus", refreshStartup);
-    Promise.all([getMenuSettings(), invoke<[string, boolean, boolean]>("get_shortcut")])
-      .then(([{ prefs: menu }, [keys, enabled, registered]]) => {
+    let receivedAppearance = false;
+    const appearance = settingsWindow.listen<AcrylicStatus>("acrylic-changed", ({ payload }) => {
+      receivedAppearance = true;
+      if (active) setAcrylicStatus(payload);
+    });
+    const initialMenu = appearance.catch(console.error).then(getMenuSettings);
+    Promise.all([initialMenu, invoke<[string, boolean, boolean]>("get_shortcut")])
+      .then(([{ prefs: menu, acrylicStatus }, [keys, enabled, registered]]) => {
         if (!active) return;
+        if (!receivedAppearance) setAcrylicStatus(acrylicStatus);
         savedMenu.current = menu;
         applyPreferences({ ...menu, shortcut: keys.split("+"), shortcutEnabled: registered });
         if (enabled && !registered) {
@@ -141,6 +149,7 @@ export default function Settings() {
       });
     return () => {
       active = false;
+      appearance.then((unlisten) => unlisten()).catch(console.error);
       window.removeEventListener("focus", refreshStartup);
     };
   }, []);
@@ -287,6 +296,7 @@ export default function Settings() {
       </aside>
       <div className="settings-body">
         <main ref={content} className="settings-scroll" aria-label={page + " settings"}>
+          <AcrylicContext.Provider value={acrylicStatus}>
           <div className="page-inner" key={page} inert={!loaded}>
             <div className="page-title">
               <h1>{page}</h1>
@@ -352,6 +362,7 @@ export default function Settings() {
             {page === "Icon Packs" && <IconPacks />}
             {page === "About" && <About />}
           </div>
+          </AcrylicContext.Provider>
           {page === "General" && shortcutError && <p role="alert">{shortcutError}</p>}
           {error && <p role="alert">{error}</p>}
         </main>

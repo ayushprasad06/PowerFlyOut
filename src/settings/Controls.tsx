@@ -11,7 +11,7 @@ export function Row({
   children,
 }: {
   icon: LucideIcon;
-  label: string;
+  label: ReactNode;
   description?: string;
   children: ReactNode;
 }) {
@@ -66,6 +66,7 @@ export function Dialog({
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
+    dialog.querySelector<HTMLElement>("[data-default]")?.focus();
     return () => dialog.close();
   }, []);
   return (

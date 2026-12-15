@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ayush Prasad
 // SPDX-License-Identifier: GPL-3.0-only
 
-import type { CSSProperties } from "react";
+import { useContext, type CSSProperties } from "react";
 import { Monitor } from "lucide-react";
-import { actions, type Preferences } from "./preferences";
+import { AcrylicContext, actions, menuSurface, type Preferences } from "./preferences";
 
 export function MenuPreview({ prefs }: { prefs: Preferences }) {
+  const surface = menuSurface(prefs, useContext(AcrylicContext));
   const items = prefs.order.filter((id) => prefs.visible.includes(id));
   const vertical = prefs.position === "Left" || prefs.position === "Right";
   return (
@@ -27,8 +28,9 @@ export function MenuPreview({ prefs }: { prefs: Preferences }) {
         <div
           data-indicator={prefs.accentIndicator ? prefs.position : undefined}
           className={`mini-flyout ${vertical ? "vertical" : ""}`}
+          data-acrylic={surface.acrylic}
           style={
-            { "--opacity": 100 - prefs.transparency + "%", zoom: prefs.size / 100 } as CSSProperties
+            { "--opacity": surface.opacity, zoom: prefs.size / 100 } as CSSProperties
           }
         >
           {items.map((id) => {

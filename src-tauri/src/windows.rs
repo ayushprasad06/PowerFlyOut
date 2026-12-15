@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use crate::actions::{ConfirmationStep, Opening, PowerAction, check_suspend_available};
+use crate::appearance::{AcrylicStatus, SystemAppearance};
 use crate::settings::{MenuPrefs, Settings};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::async_runtime::{Mutex, Receiver, Sender, channel};
-use tauri::window::{Color, Effect, EffectsBuilder};
+use tauri::window::Color;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri::{Emitter, PhysicalPosition, PhysicalSize};
 
@@ -15,6 +16,9 @@ const EXIT_MS: u64 = 135;
 // Window operations run off the UI thread, one at a time. Native callbacks never lock this mutex.
 struct Flyout {
     settings: Settings,
+    system: SystemAppearance,
+    acrylic_status: AcrylicStatus,
+    acrylic_applied: bool,
     revision: u64,
     opening: Opening,
     closing_revision: Option<u64>,
@@ -32,15 +36,27 @@ enum FirstFrame {
 pub fn setup_flyout(app: &AppHandle, settings: Settings) {
     let (sender, destroyed) = channel(1);
     let enabled = settings.responsive();
+    let (system, mut changes) = SystemAppearance::watch();
     app.manage(sender);
     app.manage(Mutex::new(Flyout {
         settings,
+        acrylic_status: system.status(),
+        system,
+        acrylic_applied: false,
         revision: 0,
         opening: Opening::Preview,
         closing_revision: None,
         first_frame: FirstFrame::Preloading,
         destroyed,
     }));
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        while changes.recv().await.is_some() {
+            let state = handle.state::<Mutex<Flyout>>();
+            let mut flyout = state.lock().await;
+            flyout.refresh_material(&handle);
+        }
+    });
     if enabled {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
@@ -62,6 +78,54 @@ pub fn flyout_destroyed(app: &AppHandle) {
 }
 
 impl Flyout {
+    // System changes only affect the surface. Preserve the active action,
+    // confirmation state, revision and any pending dismissal.
+    fn refresh_material(&mut self, app: &AppHandle) {
+        let previous = self.acrylic_status;
+        let window = app.get_webview_window("flyout");
+        self.sync_material(app, window.as_ref());
+        if previous != self.acrylic_status
+            && let Some(window) = window
+        {
+            let _ = window.emit_to("flyout", "menu-changed", snapshot(self));
+        }
+    }
+
+    fn sync_material(&mut self, app: &AppHandle, window: Option<&WebviewWindow>) {
+        let mut status = self.system.status();
+        let enabled = self.settings.menu.acrylic_enabled && status == AcrylicStatus::Available;
+        if let Some(window) = window {
+            if enabled && !self.acrylic_applied {
+                // Tauri's set_effects discards native errors. Use its existing
+                // vibrancy library directly so a failed request can fall back.
+                match window_vibrancy::apply_acrylic(window, Some((0, 0, 0, 0))) {
+                    Ok(()) => self.acrylic_applied = true,
+                    Err(error) => {
+                        eprintln!("Cannot apply Acrylic: {error}");
+                        status = AcrylicStatus::Unavailable;
+                    }
+                }
+            } else if !enabled && self.acrylic_applied {
+                match window_vibrancy::clear_acrylic(window) {
+                    Ok(()) => self.acrylic_applied = false,
+                    Err(error) => eprintln!("Cannot clear Acrylic: {error}"),
+                }
+            }
+        }
+        if status != self.acrylic_status {
+            self.acrylic_status = status;
+            let _ = app.emit_to("main", "acrylic-changed", status);
+        }
+    }
+
+    fn create_window(&mut self, app: &AppHandle) -> Result<WebviewWindow, String> {
+        let window = create_flyout(app)?;
+        self.first_frame = FirstFrame::Preloading;
+        self.acrylic_applied = false;
+        self.sync_material(app, Some(&window));
+        Ok(window)
+    }
+
     fn is_opening_or_visible(&self, window: &WebviewWindow) -> Result<bool, String> {
         if self.first_frame == FirstFrame::ShowWhenReady {
             return Ok(true);
@@ -83,8 +147,7 @@ impl Flyout {
     async fn prepare(&mut self, app: &AppHandle, enabled: bool) -> Result<(), String> {
         match app.get_webview_window("flyout") {
             None if enabled => {
-                self.first_frame = FirstFrame::Preloading;
-                create_flyout(app)?;
+                self.create_window(app)?;
             }
             Some(window) if !enabled && !self.is_opening_or_visible(&window)? => {
                 self.destroy(&window).await?;
@@ -170,12 +233,6 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
         // Both windows share a WebView2 profile and must use the same scrollbar style.
         .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
         .transparent(true)
-        .effects(
-            EffectsBuilder::new()
-                .effect(Effect::Acrylic)
-                .color(Color(0, 0, 0, 0))
-                .build(),
-        )
         .center()
         .decorations(false)
         .shadow(false)
@@ -257,6 +314,8 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
 
 #[derive(Clone, Serialize)]
 pub struct MenuSnapshot {
+    #[serde(rename = "acrylicStatus")]
+    acrylic_status: AcrylicStatus,
     revision: u64,
     #[serde(rename = "exitMs")]
     exit_ms: u64,
@@ -269,6 +328,7 @@ pub struct MenuSnapshot {
 
 fn snapshot(flyout: &Flyout) -> MenuSnapshot {
     MenuSnapshot {
+        acrylic_status: flyout.acrylic_status,
         revision: flyout.revision,
         exit_ms: if flyout.closing_revision.is_some() {
             EXIT_MS
@@ -345,7 +405,8 @@ fn layout(
 #[tauri::command]
 pub async fn get_menu_settings(app: AppHandle) -> Result<MenuSnapshot, String> {
     let state = app.state::<Mutex<Flyout>>();
-    let flyout = state.lock().await;
+    let mut flyout = state.lock().await;
+    flyout.refresh_material(&app);
     Ok(snapshot(&flyout))
 }
 
@@ -361,8 +422,10 @@ pub async fn set_menu_settings(app: AppHandle, prefs: MenuPrefs) -> Result<MenuS
     if matches!(flyout.opening, Opening::Confirm(_)) {
         flyout.opening = Opening::Live;
     }
+    let window = app.get_webview_window("flyout");
+    flyout.sync_material(&app, window.as_ref());
     let updated = snapshot(&flyout);
-    if let Some(window) = app.get_webview_window("flyout") {
+    if let Some(window) = window {
         if flyout.is_opening_or_visible(&window)? {
             layout(&app, &window, &updated.prefs, flyout.opening)?;
         }
@@ -375,11 +438,11 @@ pub async fn set_menu_settings(app: AppHandle, prefs: MenuPrefs) -> Result<MenuS
 
 fn show_flyout(app: &AppHandle, flyout: &mut Flyout, opening: Opening) -> Result<(), String> {
     let window = match app.get_webview_window("flyout") {
-        Some(window) => window,
-        None => {
-            flyout.first_frame = FirstFrame::Preloading;
-            create_flyout(app)?
+        Some(window) => {
+            flyout.sync_material(app, Some(&window));
+            window
         }
+        None => flyout.create_window(app)?,
     };
     layout(app, &window, &flyout.settings.menu, opening)?;
     flyout.revision += 1;

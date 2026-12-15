@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 mod actions;
+mod appearance;
 #[cfg(windows)]
 mod copilot;
 mod settings;
