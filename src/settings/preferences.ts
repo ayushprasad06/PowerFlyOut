@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ayush Prasad
 // SPDX-License-Identifier: GPL-3.0-only
 
+import { createContext } from "react";
 import { Snowflake, LockKeyhole, LogOut, Moon, Power, RotateCw } from "lucide-react";
 
 export const actions = {
@@ -35,7 +36,9 @@ export const defaults = {
   confirm: false,
   confirmRestart: false,
   theme: "System" as Theme,
-  transparency: 85,
+  acrylicEnabled: true,
+  transparency: 50,
+  standardTransparency: 57,
   size: 100,
   labels: true,
   accentIndicator: true,
@@ -49,3 +52,20 @@ export const defaults = {
 };
 export type Preferences = typeof defaults;
 export type PageProps = { prefs: Preferences; update: (changes: Partial<Preferences>) => void };
+
+export type AcrylicStatus = "available" | "energySaver" | "transparencyOff" | "both" | "highContrast" | "unavailable";
+export const AcrylicContext = createContext<AcrylicStatus>("unavailable");
+
+// The standard slider spans 0–35% actual transparency. Preserve exact preset
+// targets even though their positions on the 0–100 slider are rounded.
+const standardPresets: Record<number, number> = { 17: 6, 57: 20, 86: 30 };
+export function menuSurface(
+  prefs: Pick<Preferences, "acrylicEnabled" | "transparency" | "standardTransparency">,
+  status: AcrylicStatus,
+) {
+  const acrylic = prefs.acrylicEnabled && status === "available";
+  const level = acrylic ? prefs.transparency : prefs.standardTransparency;
+  const transparency = acrylic ? level * 0.9 : (standardPresets[level] ?? level * 0.35);
+  const opacity = status === "highContrast" ? 100 : 100 - transparency;
+  return { acrylic, level, opacity: opacity + "%" };
+}

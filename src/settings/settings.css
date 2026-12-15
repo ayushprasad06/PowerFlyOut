@@ -387,11 +387,13 @@
   border: 1px solid light-dark(#ffffffbd, #696b70);
   border-radius: 11px;
   color: var(--text);
-  background: color-mix(in srgb, var(--surface) var(--opacity), transparent);
-  backdrop-filter: blur(9px);
+  background: color-mix(in srgb, light-dark(#fafafa, #18181b) var(--opacity), transparent);
   box-shadow:
     0 5px 14px #0000001c,
     0 1px 2px #0000001c;
+}
+.mini-flyout[data-acrylic="true"] {
+  backdrop-filter: blur(9px);
 }
 .mini-action {
   flex: 1 1 0;
@@ -438,6 +440,24 @@
 .vertical .mini-action {
   flex: none;
   min-width: 35px;
+}
+.acrylic-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 16px 18px;
+  border-radius: 6px;
+  background: light-dark(#fff4ce, #433519);
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.acrylic-warning svg {
+  flex: none;
+  margin-top: 1px;
+  fill: light-dark(#865900, #ffe500);
+  stroke: light-dark(#fff4ce, #433519);
 }
 .theme-grid {
   display: grid;
@@ -778,6 +798,10 @@
 .shortcut-note {
   font-size: 13px;
   color: var(--muted);
+}
+.row-copy .shortcut-badge {
+  color: var(--muted);
+  background: var(--selected);
 }
 .shortcut-badge {
   display: inline-block;

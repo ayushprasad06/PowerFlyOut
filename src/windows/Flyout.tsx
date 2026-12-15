@@ -4,11 +4,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
-import { actions, type Action } from "../settings/preferences";
+import { actions, menuSurface, type Action } from "../settings/preferences";
 import { getMenuSettings, type MenuSnapshot } from "../services/settings";
 import "./flyout.css";
 
-function Buttons({ prefs, preview, revision, confirming, exitMs }: MenuSnapshot) {
+function Buttons({ prefs, acrylicStatus, preview, revision, confirming, exitMs }: MenuSnapshot) {
   const question = confirming === "restart" ? "Restart this PC?" : "Shut down this PC?";
   const items = prefs.order.filter((id) => prefs.visible.includes(id));
   const [selected, select] = useState<Action>(prefs.highlighted);
@@ -83,7 +83,7 @@ function Buttons({ prefs, preview, revision, confirming, exitMs }: MenuSnapshot)
       inert={exitMs > 0}
       style={
         {
-          "--fill": 100 - prefs.transparency + "%",
+          "--fill": menuSurface(prefs, acrylicStatus).opacity,
           "--menu-scale": prefs.size / 100,
           "--exit-duration": exitMs + "ms",
           "--count": items.length,

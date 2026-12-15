@@ -16,8 +16,7 @@ body:has(.native-menu),
   overflow: auto;
   color: light-dark(#18181b, white);
   border-radius: 10px;
-  /* A light theme-aware tint keeps the glass visible at maximum transparency. */
-  background: color-mix(in srgb, light-dark(#fafafa, #18181b) calc(10% + var(--fill) * 0.9), transparent);
+  background: color-mix(in srgb, light-dark(#fafafa, #18181b) var(--fill), transparent);
   font:
     calc(14px * var(--menu-scale)) "Segoe UI",
     sans-serif;

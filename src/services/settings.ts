@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { invoke } from "@tauri-apps/api/core";
-import type { Preferences } from "../settings/preferences";
+import type { AcrylicStatus, Preferences } from "../settings/preferences";
 
 export function getExtraResponsiveness() {
   return invoke<boolean>("get_extra_responsiveness");
@@ -22,6 +22,8 @@ export function menuFields(prefs: Preferences) {
     theme: prefs.theme,
     position: prefs.position,
     transparency: prefs.transparency,
+    standardTransparency: prefs.standardTransparency,
+    acrylicEnabled: prefs.acrylicEnabled,
     size: prefs.size,
     labels: prefs.labels,
     accentIndicator: prefs.accentIndicator,
@@ -31,6 +33,7 @@ export function menuFields(prefs: Preferences) {
 
 type MenuPrefs = ReturnType<typeof menuFields>;
 export type MenuSnapshot = {
+  acrylicStatus: AcrylicStatus;
   revision: number;
   exitMs: number;
   needsFirstFrame: boolean;
