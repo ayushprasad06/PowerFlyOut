@@ -6,6 +6,9 @@ from the tray to customize the shortcut and menu.
 
 **In development** · Version 0.1.0 · No public release yet
 
+The current x64 test packages target Windows 10 22H2 and Windows 11.
+See the [clean VM checklist](msix/TESTING.md) for compatibility checks.
+
 ## Features
 
 - Shut down, restart, sleep, hibernate, lock or sign out using the keyboard or mouse.
@@ -30,7 +33,7 @@ uses Tauri 2 and Windows APIs. Running the desktop app can register a global
 shortcut and enable startup on first use. Power actions affect the real session.
 
 For a local build without launching, run `npm run build` followed by
-`cargo build --release --locked --manifest-path src-tauri/Cargo.toml`.
+`cargo build --release --locked --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml`.
 See [release preparation](RELEASING.md) and [corresponding source](SOURCE.md)
 before distributing binaries.
 
