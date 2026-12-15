@@ -1,4 +1,4 @@
-name: Report a bug
+name: "🐛 Report a bug"
 description: Tell us what went wrong in PowerFlyOut.
 body:
   - type: textarea

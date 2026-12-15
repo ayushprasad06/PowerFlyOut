@@ -1,4 +1,4 @@
-name: General feedback
+name: "💬 General feedback"
 description: Share your experience using PowerFlyOut.
 body:
   - type: textarea
