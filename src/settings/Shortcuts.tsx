@@ -139,9 +139,8 @@ const statuses = {
   unknown: ["Status unavailable", "Check the assignment in Windows Settings."],
 };
 
-function WindowsShortcut() {
+export function useWindowsShortcutStatus() {
   const [status, setStatus] = useState<keyof typeof statuses>("checking");
-  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let request = 0;
     function refresh() {
@@ -157,6 +156,37 @@ function WindowsShortcut() {
       window.removeEventListener("focus", refresh);
     };
   }, []);
+  return status;
+}
+
+export function WindowsShortcut({ status, banner = false }: {
+  status: keyof typeof statuses;
+  banner?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (banner && status !== "unconfigured") return null;
+  const settingsButton = (
+    <button className="preview-btn" onClick={() => {
+      setFailed(false);
+      void invoke("open_keyboard_settings").catch(() => setFailed(true));
+    }}>Open Windows Settings</button>
+  );
+  const fallback = failed && <p role="alert">Open Windows Settings and search for “Customize Copilot key”.</p>;
+  const installHint = <p>If PowerFlyOut isn’t listed, install it from the Microsoft Store or use the signed MSIX.</p>;
+  if (banner) {
+    return (
+      <aside className="shortcut-line shortcut-banner">
+        <Info size={18} aria-hidden="true" />
+        <div className="shortcut-copy">
+          <strong>Open PowerFlyOut with Win + C or the Copilot key</strong>
+          <p>In Windows Settings, choose “Open an app”, then select PowerFlyOut.</p>
+          {installHint}
+          {fallback}
+        </div>
+        {settingsButton}
+      </aside>
+    );
+  }
   const [title, detail] = statuses[status];
   const Icon = status === "configured" ? CircleCheck : status === "unconfigured" ? CircleAlert : Info;
   return (
@@ -178,27 +208,19 @@ function WindowsShortcut() {
           <div className="shortcut-copy">
             <strong>{title}</strong>
             {detail && <p>{detail}</p>}
-            {status === "unconfigured" && (
-              <p title="Choose Open an app, then PowerFlyOut.">
-                If PowerFlyOut isn’t listed, install the Store or signed MSIX version.
-              </p>
-            )}
+            {status === "unconfigured" && installHint}
           </div>
           {status === "configured" && <span className="shortcut-badge">Active</span>}
-          {status !== "unsupported" && (
-            <button className="preview-btn" onClick={() => {
-              setFailed(false);
-              void invoke("open_keyboard_settings").catch(() => setFailed(true));
-            }}>Open Windows Settings</button>
-          )}
+          {status !== "unsupported" && settingsButton}
         </div>
-        {failed && <p role="alert">Open Windows Settings and search for “Customize Copilot key”.</p>}
+        {fallback}
       </div>
     </>
   );
 }
 
 export function Shortcuts(props: ShortcutProps) {
+  const status = useWindowsShortcutStatus();
   const { prefs, busy, change, error, clearError } = props;
   const [recording, record] = useState(false);
   function openRecorder() {
@@ -207,7 +229,7 @@ export function Shortcuts(props: ShortcutProps) {
   }
   return (
     <>
-      <WindowsShortcut />
+      <WindowsShortcut status={status} />
       <h2>Custom shortcut</h2>
       <div className="info-panel shortcut-card">
         <div className="shortcut-line">
