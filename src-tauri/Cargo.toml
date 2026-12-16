@@ -3,7 +3,7 @@
 
 [package]
 name = "powerflyout"
-version = "0.1.0"
+version = "1.0.0"
 description = "A lightweight, customizable power menu for Windows 11"
 authors = ["Ayush Prasad"]
 license = "GPL-3.0-only"

@@ -14,12 +14,14 @@ and display name Ayush Prasad. The family AyushPrasad.PowerFlyOut_remt1w4ar1fj8
 has application IDs App and Settings. Only App registers the startup task,
 powerflyout protocol and Copilot provider. Both entries share the executable.
 
-For private testing keep application version 0.1.0 and package 1.0.0.0.
-Synchronize to 1.0.0 before publication. Increase subsequent Store package
-versions monotonically with the fourth field reserved at zero.
+For the upcoming `v1.0.0` release, verify that npm, Cargo, Tauri and the
+application entries in both lockfiles specify `1.0.0`. The corresponding
+MSIX identity version in `msix/AppxManifest.xml` is `1.0.0.0`. Increase
+subsequent Store package versions monotonically with the fourth field at zero.
 
 Build once on an x64 Windows host with SDK 10.0.26100.0, from the repository
-root. Run the packaging modes separately against that same fresh build.
+root. Both packaging modes copy the existing release executable. Rebuild it
+after any version change, then run both modes against that same fresh build.
 
 ```powershell
 npm ci

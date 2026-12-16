@@ -4,7 +4,8 @@ PowerFlyOut is a free, open-source power menu for Windows 11. Press **Alt + Q**
 by default or choose **Show Power Menu** from the system tray. Open **Settings**
 from the tray to customize the shortcut and menu.
 
-**In development** · Version 0.1.0 · No public release yet
+**PowerFlyOut v1.0.0 is in preparation.** No public release is available yet.
+See the [changelog](CHANGELOG.md) for what’s planned.
 
 The current x64 test packages target Windows 10 22H2 and Windows 11.
 See the [clean VM checklist](msix/TESTING.md) for compatibility checks.

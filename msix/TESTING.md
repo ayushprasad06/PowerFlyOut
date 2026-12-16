@@ -3,7 +3,11 @@
 Use clean x64 Windows 10 22H2 (19045) and Windows 11 snapshots. Test the
 standalone and MSIX variants in separate snapshots. Both share a single-instance
 identifier and can register startup and a global shortcut. Do not install over
-a Store copy. The test app version is 0.1.0 and the MSIX version is 1.0.0.0.
+a Store copy.
+
+For the upcoming v1.0.0 release, expect application version `1.0.0` and MSIX
+version `1.0.0.0`. Earlier private builds of app version `0.1.0` used the same
+MSIX version, so check the app version in Settings as well.
 
 ## Before launching
 
@@ -28,7 +32,7 @@ a Store copy. The test app version is 0.1.0 and the MSIX version is 1.0.0.0.
    Get-StartApps | Where-Object AppID -Like 'AyushPrasad.PowerFlyOut_remt1w4ar1fj8!*'
    ```
 
-   Expect publisher CN=8EFDE5AB-ABD4-4BC3-844A-2A17D5B49731, family
+   Expect version `1.0.0.0`, publisher CN=8EFDE5AB-ABD4-4BC3-844A-2A17D5B49731, family
    AyushPrasad.PowerFlyOut_remt1w4ar1fj8 and the !App and !Settings entries.
    This certificate establishes local test trust only. Never import it into
    Trusted Root. Revert the VM snapshot when finished.
@@ -39,7 +43,8 @@ a Store copy. The test app version is 0.1.0 and the MSIX version is 1.0.0.0.
   Settings separately. For standalone use --settings. Try each first after
   quitting from the tray and again with the other window open. Expect one
   powerflyout process and one tray icon.
-- Verify shortcut, theme, About links and saved preferences. Test startup
+- In both variants, open Settings → About and verify `Version 1.0.0`.
+  Check the shortcut, theme, About links and saved preferences. Test startup
   enabled and disabled at the next manual VM sign-in. Enabled startup should
   create the tray icon without opening either window.
 - In the packaged VM open powerflyout://flyout/ via Run, dismiss with Escape,
