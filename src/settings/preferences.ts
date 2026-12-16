@@ -38,7 +38,6 @@ export const defaults = {
   theme: "System" as Theme,
   acrylicEnabled: true,
   transparency: 50,
-  standardTransparency: 57,
   size: 100,
   labels: true,
   accentIndicator: true,
@@ -56,15 +55,14 @@ export type PageProps = { prefs: Preferences; update: (changes: Partial<Preferen
 export type AcrylicStatus = "available" | "energySaver" | "transparencyOff" | "both" | "highContrast" | "unavailable";
 export const AcrylicContext = createContext<AcrylicStatus>("unavailable");
 
-// The standard slider spans 0–35% actual transparency. Preserve exact preset
-// targets even though their positions on the 0–100 slider are rounded.
+// Preserve exact transparency at legacy standard preset positions.
 const standardPresets: Record<number, number> = { 17: 6, 57: 20, 86: 30 };
 export function menuSurface(
-  prefs: Pick<Preferences, "acrylicEnabled" | "transparency" | "standardTransparency">,
+  prefs: Pick<Preferences, "acrylicEnabled" | "transparency">,
   status: AcrylicStatus,
 ) {
   const acrylic = prefs.acrylicEnabled && status === "available";
-  const level = acrylic ? prefs.transparency : prefs.standardTransparency;
+  const level = prefs.transparency;
   const transparency = acrylic ? level * 0.9 : (standardPresets[level] ?? level * 0.35);
   const opacity = status === "highContrast" ? 100 : 100 - transparency;
   return { acrylic, level, opacity: opacity + "%" };

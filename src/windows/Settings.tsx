@@ -77,6 +77,7 @@ export default function Settings() {
   const [acrylicStatus, setAcrylicStatus] = useState<AcrylicStatus>("unavailable");
   const [loaded, setLoaded] = useState(false);
   const latestPrefs = useRef(defaults);
+  const acrylicDefault = useRef(defaults.acrylicEnabled);
   const savedMenu = useRef(defaultMenu);
   const pendingSave = useRef(Promise.resolve());
   const saveRevision = useRef(0);
@@ -127,9 +128,10 @@ export default function Settings() {
     });
     const initialMenu = appearance.catch(console.error).then(getMenuSettings);
     Promise.all([initialMenu, invoke<[string, boolean, boolean]>("get_shortcut")])
-      .then(([{ prefs: menu, acrylicStatus }, [keys, enabled, registered]]) => {
+      .then(([{ prefs: menu, acrylicStatus, defaultAcrylicEnabled }, [keys, enabled, registered]]) => {
         if (!active) return;
         if (!receivedAppearance) setAcrylicStatus(acrylicStatus);
+        acrylicDefault.current = defaultAcrylicEnabled;
         savedMenu.current = menu;
         applyPreferences({ ...menu, shortcut: keys.split("+"), shortcutEnabled: registered });
         if (enabled && !registered) {
@@ -238,7 +240,7 @@ export default function Settings() {
       setDialogError("Could not reset Extra Responsiveness. Check Performance for details.");
       return;
     }
-    update(defaults);
+    update({ ...defaults, acrylicEnabled: acrylicDefault.current });
     setError("");
     setResetOpen(false);
   }

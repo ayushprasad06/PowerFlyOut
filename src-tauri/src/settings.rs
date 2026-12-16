@@ -22,10 +22,7 @@ pub struct MenuPrefs {
     #[serde(default, rename = "confirmRestart")]
     pub confirm_restart: bool,
     pub theme: String,
-    // Keep the original transparency key for existing Acrylic preferences.
     pub transparency: u8,
-    #[serde(rename = "standardTransparency")]
-    pub standard_transparency: u8,
     #[serde(rename = "acrylicEnabled")]
     pub acrylic_enabled: bool,
     #[serde(default = "medium_size")]
@@ -38,6 +35,20 @@ pub struct MenuPrefs {
     pub order: Vec<String>,
     pub visible: Vec<String>,
     pub highlighted: String,
+}
+
+fn is_windows_10(version: windows_version::OsVersion, server: bool) -> bool {
+    !server && version.major == 10 && version.minor == 0 && (10240..22000).contains(&version.build)
+}
+
+pub fn default_acrylic_enabled() -> bool {
+    static ENABLED: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+        !is_windows_10(
+            windows_version::OsVersion::current(),
+            windows_version::is_server(),
+        )
+    });
+    *ENABLED
 }
 
 fn default_accent_indicator() -> bool {
@@ -89,6 +100,18 @@ impl MenuPrefs {
                 .unwrap()
                 .clone();
         }
+        let acrylic_enabled = fields
+            .get("acrylicEnabled")
+            .and_then(Value::as_bool)
+            .unwrap_or_else(default_acrylic_enabled);
+        // Prefer the selected mode's value when upgrading a two-slider profile.
+        let legacy_standard = fields.get("standardTransparency").and_then(Value::as_i64);
+        let shared = fields.get("transparency").and_then(Value::as_i64);
+        let transparency = if acrylic_enabled {
+            shared.or(legacy_standard)
+        } else {
+            legacy_standard.or(shared)
+        };
         Self {
             confirm: fields
                 .get("confirmShutdown")
@@ -109,20 +132,8 @@ impl MenuPrefs {
                 &["Top", "Center", "Bottom", "Left", "Right"],
                 "Center",
             ),
-            transparency: fields
-                .get("transparency")
-                .and_then(Value::as_i64)
-                .unwrap_or(50)
-                .clamp(0, 100) as u8,
-            standard_transparency: fields
-                .get("standardTransparency")
-                .and_then(Value::as_i64)
-                .unwrap_or(57)
-                .clamp(0, 100) as u8,
-            acrylic_enabled: fields
-                .get("acrylicEnabled")
-                .and_then(Value::as_bool)
-                .unwrap_or(true),
+            transparency: transparency.unwrap_or(50).clamp(0, 100) as u8,
+            acrylic_enabled,
             labels: fields
                 .get("showLabels")
                 .and_then(Value::as_bool)
@@ -142,6 +153,7 @@ impl MenuPrefs {
     }
 
     fn write(&self, fields: &mut Map<String, Value>) {
+        fields.remove("standardTransparency");
         for (key, value) in [
             ("confirmShutdown", json!(self.confirm)),
             ("confirmRestart", json!(self.confirm_restart)),
@@ -152,7 +164,6 @@ impl MenuPrefs {
             ("defaultAction", json!(self.highlighted)),
             ("showLabels", json!(self.labels)),
             ("transparency", json!(self.transparency)),
-            ("standardTransparency", json!(self.standard_transparency)),
             ("acrylicEnabled", json!(self.acrylic_enabled)),
             ("powerMenuSize", json!(self.size)),
             ("accentIndicator", json!(self.accent_indicator)),
@@ -318,25 +329,45 @@ mod tests {
     }
 
     #[test]
-    fn transparency_defaults_migration_and_independent_values() {
+    fn only_windows_10_desktops_default_to_standard() {
+        use windows_version::OsVersion;
+        let version = |build| OsVersion::new(10, 0, 0, build);
+        assert!(is_windows_10(version(10240), false));
+        assert!(is_windows_10(version(19045), false));
+        assert!(!is_windows_10(version(22000), false));
+        assert!(!is_windows_10(version(26100), false));
+        assert!(!is_windows_10(version(20348), true));
+        assert!(!is_windows_10(version(0), false));
+        for enabled in [true, false] {
+            let mut fields = Map::new();
+            fields.insert("acrylicEnabled".into(), json!(enabled));
+            assert_eq!(MenuPrefs::read(&fields).acrylic_enabled, enabled);
+        }
+    }
+
+    #[test]
+    fn transparency_migrates_selected_mode_and_survives_toggles() {
         let mut fields = Map::new();
         let defaults = MenuPrefs::read(&fields);
-        assert!(defaults.acrylic_enabled);
-        assert_eq!(
-            (defaults.transparency, defaults.standard_transparency),
-            (50, 57)
-        );
+        assert_eq!(defaults.acrylic_enabled, default_acrylic_enabled());
+        fields.insert("acrylicEnabled".into(), json!(true));
+        assert_eq!(defaults.transparency, 50);
         fields.insert("transparency".into(), json!(78));
+        fields.insert("standardTransparency".into(), json!(42));
+        assert_eq!(MenuPrefs::read(&fields).transparency, 78);
+        fields.insert("acrylicEnabled".into(), json!(false));
         let mut prefs = MenuPrefs::read(&fields);
-        assert_eq!((prefs.transparency, prefs.standard_transparency), (78, 57));
-        prefs.acrylic_enabled = false;
-        prefs.standard_transparency = 42;
-        prefs.write(&mut fields);
-        assert_eq!(MenuPrefs::read(&fields), prefs);
-        fields.insert("standardTransparency".into(), json!(-1));
-        assert_eq!(MenuPrefs::read(&fields).standard_transparency, 0);
-        fields.insert("standardTransparency".into(), json!(110));
-        assert_eq!(MenuPrefs::read(&fields).standard_transparency, 100);
+        assert_eq!(prefs.transparency, 42);
+        for enabled in [true, false] {
+            prefs.acrylic_enabled = enabled;
+            prefs.write(&mut fields);
+            assert!(!fields.contains_key("standardTransparency"));
+            assert_eq!(MenuPrefs::read(&fields), prefs);
+        }
+        fields.insert("transparency".into(), json!(-1));
+        assert_eq!(MenuPrefs::read(&fields).transparency, 0);
+        fields.insert("transparency".into(), json!(110));
+        assert_eq!(MenuPrefs::read(&fields).transparency, 100);
     }
 
     #[test]

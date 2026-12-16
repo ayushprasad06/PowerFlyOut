@@ -314,6 +314,8 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
 
 #[derive(Clone, Serialize)]
 pub struct MenuSnapshot {
+    #[serde(rename = "defaultAcrylicEnabled")]
+    default_acrylic_enabled: bool,
     #[serde(rename = "acrylicStatus")]
     acrylic_status: AcrylicStatus,
     revision: u64,
@@ -328,6 +330,7 @@ pub struct MenuSnapshot {
 
 fn snapshot(flyout: &Flyout) -> MenuSnapshot {
     MenuSnapshot {
+        default_acrylic_enabled: crate::settings::default_acrylic_enabled(),
         acrylic_status: flyout.acrylic_status,
         revision: flyout.revision,
         exit_ms: if flyout.closing_revision.is_some() {
