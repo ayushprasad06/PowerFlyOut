@@ -28,10 +28,9 @@ export function Appearance({ prefs, update }: PageProps) {
   useEffect(() => {
     if (!acrylic) setConfirmOff(false);
   }, [acrylic]);
-  const levels = acrylic ? [15, 50, 85] : [17, 57, 86];
+  const levels = [15, 50, 85];
   const preset = levels.includes(level) ? level : "custom";
-  const setLevel = (value: number) =>
-    update(acrylic ? { transparency: value } : { standardTransparency: value });
+  const setLevel = (value: number) => update({ transparency: value });
   return (
     <>
       <h2>Theme</h2>

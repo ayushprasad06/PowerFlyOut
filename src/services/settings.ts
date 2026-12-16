@@ -22,7 +22,6 @@ export function menuFields(prefs: Preferences) {
     theme: prefs.theme,
     position: prefs.position,
     transparency: prefs.transparency,
-    standardTransparency: prefs.standardTransparency,
     acrylicEnabled: prefs.acrylicEnabled,
     size: prefs.size,
     labels: prefs.labels,
@@ -33,6 +32,7 @@ export function menuFields(prefs: Preferences) {
 
 type MenuPrefs = ReturnType<typeof menuFields>;
 export type MenuSnapshot = {
+  defaultAcrylicEnabled: boolean;
   acrylicStatus: AcrylicStatus;
   revision: number;
   exitMs: number;
