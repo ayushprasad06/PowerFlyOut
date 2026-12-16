@@ -305,6 +305,7 @@ export default function Settings() {
             {loaded && page === "General" && (
               <General
                 {...props}
+                openShortcuts={() => setPage("Shortcuts")}
                 startup={startup}
                 startupBusy={startupBusy}
                 changeStartup={changeStartup}

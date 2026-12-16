@@ -17,7 +17,7 @@ import { version } from "../../package.json";
 import { SupportLinks } from "./IconPacks";
 import { MenuPreview } from "./MenuPreview";
 import { Row, Switch } from "./Controls";
-import { Keycaps } from "./Shortcuts";
+import { Keycaps, useWindowsShortcutStatus, WindowsShortcut } from "./Shortcuts";
 import type { PageProps } from "./preferences";
 import { bugReportUrl, documents, github, linkedin, repository } from "./project";
 
@@ -84,12 +84,17 @@ export function About() {
   );
 }
 
-export function General({ prefs, update, reset, startup, startupBusy, changeStartup }: PageProps & {
+export function General({ prefs, update, reset, startup, startupBusy, changeStartup, openShortcuts }: PageProps & {
+  openShortcuts: () => void;
   reset: () => void;
   startup: StartupStatus | null;
   startupBusy: boolean;
   changeStartup: (enabled: boolean) => void;
 }) {
+  const status = useWindowsShortcutStatus();
+  const shortcuts = status === "configured" ? [["Win", "C"], ["Copilot key"]] : [];
+  if (prefs.shortcutEnabled) shortcuts.push(prefs.shortcut);
+  const emptyLabel = status === "checking" ? "Checking…" : status === "unknown" ? "Status unavailable" : "Off";
   return (
     <div className="general-grid">
       <div className="general-summary">
@@ -98,11 +103,17 @@ export function General({ prefs, update, reset, startup, startupBusy, changeStar
           <strong>PowerFlyOut</strong>
           <p>Version {version}</p>
         </div>
-        <div className="shortcut-summary">
-          <strong>Activation shortcut</strong>
-          {prefs.shortcutEnabled ? <Keycaps keys={prefs.shortcut} /> : <p>Off</p>}
-        </div>
+        <button className="shortcut-summary" onClick={openShortcuts} title="Open Shortcuts"
+          aria-label={`Activation shortcuts: ${shortcuts.map(keys => keys.join(" + ")).join(", ") || emptyLabel}. Open Shortcuts`}>
+          <strong>Activation shortcuts</strong>
+          {shortcuts.length ? (
+            <span className="activation-keys">
+              {shortcuts.map((keys, index) => <Keycaps key={index} keys={keys} />)}
+            </span>
+          ) : <span className="shortcut-empty">{emptyLabel}</span>}
+        </button>
       </div>
+      <WindowsShortcut status={status} banner />
       <MenuPreview prefs={prefs} />
       <section className="row-group startup-card">
         <h2>Startup &amp; shutdown</h2>
