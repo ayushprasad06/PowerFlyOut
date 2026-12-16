@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="178" height="44" viewBox="0 0 178 44">
+  <title>GitHub Releases</title>
+  <rect x=".5" y=".5" width="177" height="43" rx="5" fill="#1b4d9c" stroke="#808080" stroke-opacity=".5"/>
+  <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" transform="translate(14 10)" stroke="white" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="104" y="27" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="14" font-weight="bold" fill="white">GitHub Releases</text>
+</svg>

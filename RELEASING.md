@@ -94,3 +94,21 @@ The previous package is a separate installation. Do not remove its data.
    Verify the download links and keep source available while providing
    binaries. Mirror the source or provide clear matching source directions
    on any other distribution channel. See [GPLv3 section 6](LICENSE).
+
+## Generate release checksums
+
+After signing and packaging, place only the final public downloads (including
+the corresponding source archive) in a clean staging folder. Run this in
+PowerShell from that folder before uploading. Keep signing keys outside it.
+
+```powershell
+$files = Get-ChildItem -File -Exclude SHA256SUMS.txt | Sort-Object Name
+if (-not $files) { throw "No release files found" }
+$files | ForEach-Object {
+    $digest = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+    "$digest  $($_.Name)"
+} | Set-Content -LiteralPath SHA256SUMS.txt -Encoding utf8
+```
+
+Attach `SHA256SUMS.txt` and copy its contents into the release notes. Recompute
+after any file changes. Verify each downloaded asset against its published hash.
