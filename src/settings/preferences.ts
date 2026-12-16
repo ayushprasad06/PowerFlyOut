@@ -56,6 +56,13 @@ export type PageProps = { prefs: Preferences; update: (changes: Partial<Preferen
 export type AcrylicStatus = "available" | "energySaver" | "transparencyOff" | "both" | "highContrast" | "unavailable";
 export const AcrylicContext = createContext<AcrylicStatus>("unavailable");
 
+export function menuLayout({ order, visible, position }: Pick<Preferences, "order" | "visible" | "position">) {
+  return {
+    items: order.filter((id) => visible.includes(id)),
+    vertical: position === "Left" || position === "Right",
+  };
+}
+
 // The standard slider spans 0–35% actual transparency. Preserve exact preset
 // targets even though their positions on the 0–100 slider are rounded.
 const standardPresets: Record<number, number> = { 17: 6, 57: 20, 86: 30 };

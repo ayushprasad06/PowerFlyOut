@@ -4,18 +4,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
-import { actions, menuSurface, type Action } from "../settings/preferences";
+import { actions, menuLayout, menuSurface, type Action } from "../settings/preferences";
 import { getMenuSettings, type MenuSnapshot } from "../services/settings";
 import "./flyout.css";
 
-function Buttons({ prefs, acrylicStatus, preview, revision, confirming, exitMs }: MenuSnapshot) {
+function Buttons({ prefs, acrylicStatus, nativeCorners, preview, revision, confirming, exitMs }: MenuSnapshot) {
   const question = confirming === "restart" ? "Restart this PC?" : "Shut down this PC?";
-  const items = prefs.order.filter((id) => prefs.visible.includes(id));
+  const { items, vertical } = menuLayout(prefs);
   const [selected, select] = useState<Action>(prefs.highlighted);
   const group = useRef<HTMLDivElement>(null);
   const pending = useRef(false);
   const [error, setError] = useState("");
-  const vertical = prefs.position === "Left" || prefs.position === "Right";
   useEffect(() => {
     const focus = () => group.current?.querySelector<HTMLButtonElement>("[data-autofocus], [tabindex='0']")?.focus();
     if (document.hasFocus()) focus();
@@ -78,6 +77,7 @@ function Buttons({ prefs, acrylicStatus, preview, revision, confirming, exitMs }
       aria-orientation={confirming ? undefined : vertical ? "vertical" : "horizontal"}
       data-indicator={prefs.accentIndicator ? prefs.position : undefined}
       data-theme={prefs.theme}
+      data-native-corners={nativeCorners}
       data-motion={prefs.animations}
       data-closing={exitMs > 0}
       inert={exitMs > 0}

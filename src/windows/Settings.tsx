@@ -32,7 +32,6 @@ import { feedbackUrl } from "../settings/project";
 import { IconPacks } from "../settings/IconPacks";
 import { Appearance } from "../settings/Appearance";
 import { Dialog, Row, Switch } from "../settings/Controls";
-
 import { PowerMenu } from "../settings/PowerMenu";
 import { Shortcuts } from "../settings/Shortcuts";
 import { TitleBar } from "../settings/TitleBar";
@@ -161,6 +160,7 @@ export default function Settings() {
     if (!Object.keys(changes).some((key) => key in savedMenu.current)) return;
     const menu = menuFields(latestPrefs.current);
     const revision = ++saveRevision.current;
+    // Serialize native writes and skip superseded edits during slider drags.
     pendingSave.current = pendingSave.current.then(async () => {
       if (revision !== saveRevision.current) return;
       try {

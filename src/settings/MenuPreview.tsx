@@ -3,12 +3,11 @@
 
 import { useContext, type CSSProperties } from "react";
 import { Monitor } from "lucide-react";
-import { AcrylicContext, actions, menuSurface, type Preferences } from "./preferences";
+import { AcrylicContext, actions, menuLayout, menuSurface, type Preferences } from "./preferences";
 
 export function MenuPreview({ prefs }: { prefs: Preferences }) {
   const surface = menuSurface(prefs, useContext(AcrylicContext));
-  const items = prefs.order.filter((id) => prefs.visible.includes(id));
-  const vertical = prefs.position === "Left" || prefs.position === "Right";
+  const { items, vertical } = menuLayout(prefs);
   return (
     <div className="preview-frame">
       <div className="preview-caption">

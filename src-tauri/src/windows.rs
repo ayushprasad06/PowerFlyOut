@@ -19,6 +19,7 @@ struct Flyout {
     system: SystemAppearance,
     acrylic_status: AcrylicStatus,
     acrylic_applied: bool,
+    native_corners: bool,
     revision: u64,
     opening: Opening,
     closing_revision: Option<u64>,
@@ -43,6 +44,7 @@ pub fn setup_flyout(app: &AppHandle, settings: Settings) {
         acrylic_status: system.status(),
         system,
         acrylic_applied: false,
+        native_corners: false,
         revision: 0,
         opening: Opening::Preview,
         closing_revision: None,
@@ -81,10 +83,10 @@ impl Flyout {
     // System changes only affect the surface. Preserve the active action,
     // confirmation state, revision and any pending dismissal.
     fn refresh_material(&mut self, app: &AppHandle) {
-        let previous = self.acrylic_status;
+        let previous = (self.acrylic_status, self.native_corners);
         let window = app.get_webview_window("flyout");
         self.sync_material(app, window.as_ref());
-        if previous != self.acrylic_status
+        if previous != (self.acrylic_status, self.native_corners)
             && let Some(window) = window
         {
             let _ = window.emit_to("flyout", "menu-changed", snapshot(self));
@@ -99,7 +101,10 @@ impl Flyout {
                 // Tauri's set_effects discards native errors. Use its existing
                 // vibrancy library directly so a failed request can fall back.
                 match window_vibrancy::apply_acrylic(window, Some((0, 0, 0, 0))) {
-                    Ok(()) => self.acrylic_applied = true,
+                    Ok(()) => {
+                        self.acrylic_applied = true;
+                        self.native_corners = configure_corners(window, true);
+                    }
                     Err(error) => {
                         eprintln!("Cannot apply Acrylic: {error}");
                         status = AcrylicStatus::Unavailable;
@@ -107,7 +112,10 @@ impl Flyout {
                 }
             } else if !enabled && self.acrylic_applied {
                 match window_vibrancy::clear_acrylic(window) {
-                    Ok(()) => self.acrylic_applied = false,
+                    Ok(()) => {
+                        self.acrylic_applied = false;
+                        self.native_corners = configure_corners(window, false);
+                    }
                     Err(error) => eprintln!("Cannot clear Acrylic: {error}"),
                 }
             }
@@ -122,6 +130,7 @@ impl Flyout {
         let window = create_flyout(app)?;
         self.first_frame = FirstFrame::Preloading;
         self.acrylic_applied = false;
+        self.native_corners = configure_corners(&window, false);
         self.sync_material(app, Some(&window));
         Ok(window)
     }
@@ -227,6 +236,39 @@ fn system_animations_enabled() -> bool {
     false
 }
 
+// Native rounding adds a frame to an otherwise transparent window. Only
+// acrylic needs DWM to clip the backdrop behind the webview.
+fn configure_corners(window: &WebviewWindow, acrylic: bool) -> bool {
+    use ::windows::Win32::Graphics::Dwm::{
+        DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
+        DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DwmSetWindowAttribute,
+    };
+    let Ok(hwnd) = window.hwnd() else {
+        return false;
+    };
+    let preference = if acrylic {
+        DWMWCP_ROUND
+    } else {
+        DWMWCP_DONOTROUND
+    };
+    unsafe {
+        // Windows 10 lacks these attributes. Keep CSS rounding there.
+        let applied = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            std::ptr::from_ref(&preference).cast(),
+            size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_BORDER_COLOR,
+            std::ptr::from_ref(&DWMWA_COLOR_NONE).cast(),
+            size_of::<u32>() as u32,
+        );
+        acrylic && applied.is_ok()
+    }
+}
+
 fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
     let window = WebviewWindowBuilder::new(app, "flyout", WebviewUrl::App("index.html".into()))
         .title("PowerFlyOut")
@@ -248,9 +290,7 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
     #[cfg(windows)]
     {
         use ::windows::Win32::Graphics::Dwm::{
-            DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
-            DWMWA_TRANSITIONS_FORCEDISABLED, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
-            DwmSetWindowAttribute,
+            DWMWA_TRANSITIONS_FORCEDISABLED, DwmSetWindowAttribute,
         };
         use ::windows::core::BOOL;
         let hwnd = window.hwnd().map_err(|e| e.to_string())?;
@@ -261,18 +301,6 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
                 DWMWA_TRANSITIONS_FORCEDISABLED,
                 std::ptr::from_ref(&BOOL(1)).cast(),
                 size_of::<BOOL>() as u32,
-            );
-            let _ = DwmSetWindowAttribute(
-                hwnd,
-                DWMWA_WINDOW_CORNER_PREFERENCE,
-                std::ptr::from_ref(&DWMWCP_ROUND).cast(),
-                size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
-            );
-            let _ = DwmSetWindowAttribute(
-                hwnd,
-                DWMWA_BORDER_COLOR,
-                std::ptr::from_ref(&DWMWA_COLOR_NONE).cast(),
-                size_of::<u32>() as u32,
             );
         }
     }
@@ -314,6 +342,8 @@ fn create_flyout(app: &AppHandle) -> Result<WebviewWindow, String> {
 
 #[derive(Clone, Serialize)]
 pub struct MenuSnapshot {
+    #[serde(rename = "nativeCorners")]
+    native_corners: bool,
     #[serde(rename = "acrylicStatus")]
     acrylic_status: AcrylicStatus,
     revision: u64,
@@ -328,6 +358,7 @@ pub struct MenuSnapshot {
 
 fn snapshot(flyout: &Flyout) -> MenuSnapshot {
     MenuSnapshot {
+        native_corners: flyout.native_corners,
         acrylic_status: flyout.acrylic_status,
         revision: flyout.revision,
         exit_ms: if flyout.closing_revision.is_some() {
@@ -702,15 +733,15 @@ pub fn open_settings(app: &AppHandle) -> Result<(), String> {
     let settings = WebviewWindowBuilder::from_config(app, config)
         .map_err(|e| e.to_string())?
         .on_new_window(|url, _| {
+            // Open trusted links in the browser. Never create a second webview.
             if url.scheme() == "https"
                 && matches!(
                     url.host_str(),
                     Some("github.com" | "www.linkedin.com" | "buymeacoffee.com" | "buymeatea.in")
                 )
+                && let Err(error) = open::that_detached(url.as_str())
             {
-                if let Err(error) = open::that_detached(url.as_str()) {
-                    eprintln!("Could not open project link: {error}");
-                }
+                eprintln!("Could not open project link: {error}");
             }
             tauri::webview::NewWindowResponse::Deny
         })

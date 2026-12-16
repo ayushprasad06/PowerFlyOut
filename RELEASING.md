@@ -20,6 +20,9 @@ versions monotonically with the fourth field reserved at zero.
 
 Build once on an x64 Windows host with SDK 10.0.26100.0, from the repository
 root. Run the packaging modes separately against that same fresh build.
+For a tagged release, set `GITHUB_REF_TYPE` to `tag` and `GITHUB_REF_NAME`
+to the actual tag **before** running `npm run build`. Vite embeds the About
+links at build time. Untagged development builds link to HEAD.
 
 ```powershell
 npm ci
@@ -83,10 +86,10 @@ The previous package is a separate installation. Do not remove its data.
 4. Verify that the staged source can rebuild the application on a clean
    machine. Package it as `PowerFlyOut-VERSION-source.zip`. List SHA-256
    checksums, the exact commit and the mapping from binaries to source
-   in the release notes. Check each installer and portable archive for
-   LICENSE, THIRD_PARTY_NOTICES.txt and SOURCE.md in the legal folder.
-   Verify About links open the published tag in the browser. Set GITHUB_REF_TYPE
-   to tag and GITHUB_REF_NAME to the actual tag for manual release builds.
+   in the release notes. Check the legal folder in each MSIX, standalone
+   distribution and installed Tauri bundle against the repository copies of
+   LICENSE, COPYRIGHT.md, THIRD_PARTY_NOTICES.txt, SOURCE.md, TRADEMARKS.md
+   and PRIVACY.md. Verify About links open the published tag in the browser.
 5. When authorized to release, attach the matching source archive alongside
    each binary on the same GitHub release with equivalent free access.
    Verify the download links and keep source available while providing

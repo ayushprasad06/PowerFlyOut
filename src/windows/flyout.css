@@ -21,6 +21,10 @@ body:has(.native-menu),
     calc(14px * var(--menu-scale)) "Segoe UI",
     sans-serif;
 }
+/* Fill the whole backdrop so only Windows clips the outer corners. */
+.native-menu[data-native-corners="true"] {
+  border-radius: 0;
+}
 .native-menu[data-theme="Light"] {
   color-scheme: light;
 }
@@ -41,7 +45,7 @@ body:has(.native-menu),
   position: relative;
   display: flex;
   flex: 1;
-  border-radius: inherit;
+  border-radius: 10px;
 }
 .native-menu[aria-orientation="vertical"] .menu-content {
   flex-direction: column;

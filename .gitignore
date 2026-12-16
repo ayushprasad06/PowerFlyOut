@@ -29,7 +29,6 @@ src-tauri/gen/
 .env.*
 !.env.example
 
-.DS_Store
 Thumbs.db
 
 # MSIX packaging artifacts

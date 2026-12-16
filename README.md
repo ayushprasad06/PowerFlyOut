@@ -37,6 +37,23 @@ For a local build without launching, run `npm run build` followed by
 See [release preparation](RELEASING.md) and [corresponding source](SOURCE.md)
 before distributing binaries.
 
+## Code walkthrough
+
+1. Start in [lib.rs](src-tauri/src/lib.rs). Initial launches and arguments
+   forwarded by the single-instance plugin share the same routing logic.
+   The tray keeps the app available after both windows close.
+2. [App.tsx](src/App.tsx) selects the flyout or lazy-loads Settings by
+   window label. [Settings](src/windows/Settings.tsx) queues preference
+   writes. [settings.rs](src-tauri/src/settings.rs) maps those preferences
+   to existing JSON keys and preserves unknown fields.
+3. Follow a shortcut from [shortcuts.rs](src-tauri/src/shortcuts.rs) into
+   [windows.rs](src-tauri/src/windows.rs). Rust controls window reuse,
+   placement and focus. [Flyout.tsx](src/windows/Flyout.tsx) renders a
+   snapshot and returns its revision with each action request.
+4. Trace the checks in `activate_action` and [actions.rs](src-tauri/src/actions.rs)
+   before the native calls. Stale revisions, previews and duplicate requests
+   must never execute a power action.
+
 ## Community
 
 [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) ·

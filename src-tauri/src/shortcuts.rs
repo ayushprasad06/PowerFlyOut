@@ -57,13 +57,14 @@ fn register(app: &AppHandle, keys: &str, shortcut: Shortcut) -> Result<(), Strin
 
 pub fn setup_shortcuts(app: &AppHandle, settings: &Settings) {
     let (keys, enabled) = settings.shortcut();
-    if enabled {
-        if let Err(error) = parse(keys).and_then(|shortcut| {
-            register(app, keys, shortcut)?;
-            altgr::update(app, Some(shortcut))
-        }) {
-            eprintln!("{error}");
-        }
+    if !enabled {
+        return;
+    }
+    if let Err(error) = parse(keys).and_then(|shortcut| {
+        register(app, keys, shortcut)?;
+        altgr::update(app, Some(shortcut))
+    }) {
+        eprintln!("{error}");
     }
 }
 
@@ -105,10 +106,10 @@ pub fn change(
         if let Some(key) = next {
             manager.unregister(key).map_err(|e| e.to_string())?;
         }
-        if let Some(key) = previous {
-            if !manager.is_registered(key) {
-                register(app, settings.shortcut().0, key)?;
-            }
+        if let Some(key) = previous
+            && !manager.is_registered(key)
+        {
+            register(app, settings.shortcut().0, key)?;
         }
     }
     result

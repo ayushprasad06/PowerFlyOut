@@ -74,6 +74,14 @@ impl MenuPrefs {
                 .unwrap_or(default)
                 .to_owned()
         };
+        let flag = |key: &str, default| fields.get(key).and_then(Value::as_bool).unwrap_or(default);
+        let percentage = |key: &str, default| {
+            fields
+                .get(key)
+                .and_then(Value::as_i64)
+                .unwrap_or(default)
+                .clamp(0, 100) as u8
+        };
         let mut order = action_list(fields.get("actionOrder"), &ACTIONS);
         for id in ACTIONS {
             if !order.iter().any(|s| s == id) {
@@ -90,14 +98,8 @@ impl MenuPrefs {
                 .clone();
         }
         Self {
-            confirm: fields
-                .get("confirmShutdown")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-            confirm_restart: fields
-                .get("confirmRestart")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
+            confirm: flag("confirmShutdown", false),
+            confirm_restart: flag("confirmRestart", false),
             size: fields
                 .get("powerMenuSize")
                 .and_then(Value::as_u64)
@@ -109,32 +111,12 @@ impl MenuPrefs {
                 &["Top", "Center", "Bottom", "Left", "Right"],
                 "Center",
             ),
-            transparency: fields
-                .get("transparency")
-                .and_then(Value::as_i64)
-                .unwrap_or(50)
-                .clamp(0, 100) as u8,
-            standard_transparency: fields
-                .get("standardTransparency")
-                .and_then(Value::as_i64)
-                .unwrap_or(57)
-                .clamp(0, 100) as u8,
-            acrylic_enabled: fields
-                .get("acrylicEnabled")
-                .and_then(Value::as_bool)
-                .unwrap_or(true),
-            labels: fields
-                .get("showLabels")
-                .and_then(Value::as_bool)
-                .unwrap_or(true),
-            accent_indicator: fields
-                .get("accentIndicator")
-                .and_then(Value::as_bool)
-                .unwrap_or_else(default_accent_indicator),
-            animations: fields
-                .get("animations")
-                .and_then(Value::as_bool)
-                .unwrap_or(true),
+            transparency: percentage("transparency", 50),
+            standard_transparency: percentage("standardTransparency", 57),
+            acrylic_enabled: flag("acrylicEnabled", true),
+            labels: flag("showLabels", true),
+            accent_indicator: flag("accentIndicator", default_accent_indicator()),
+            animations: flag("animations", true),
             order,
             visible,
             highlighted,

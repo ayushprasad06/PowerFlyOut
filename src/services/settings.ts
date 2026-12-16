@@ -33,6 +33,7 @@ export function menuFields(prefs: Preferences) {
 
 type MenuPrefs = ReturnType<typeof menuFields>;
 export type MenuSnapshot = {
+  nativeCorners: boolean;
   acrylicStatus: AcrylicStatus;
   revision: number;
   exitMs: number;
