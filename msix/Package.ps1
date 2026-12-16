@@ -28,7 +28,14 @@ try {
 } finally { $reader.Dispose() }
 
 $stage = Join-Path $release "msix-stage\$([guid]::NewGuid())"
-$legal = @('LICENSE', 'THIRD_PARTY_NOTICES.txt', 'SOURCE.md')
+$legal = @(
+    'LICENSE',
+    'COPYRIGHT.md',
+    'THIRD_PARTY_NOTICES.txt',
+    'SOURCE.md',
+    'TRADEMARKS.md',
+    'PRIVACY.md'
+)
 New-Item -ItemType Directory -Path "$stage\Assets","$stage\Public","$stage\legal" -Force | Out-Null
 Copy-Item $exe,$manifest $stage
 foreach ($file in $legal) {
