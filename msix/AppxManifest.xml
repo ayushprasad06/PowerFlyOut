@@ -39,9 +39,9 @@
           <uap3:AppExtension Name="com.microsoft.windows.copilotkeyprovider" Id="PowerFlyOut"
             DisplayName="PowerFlyOut" Description="Open PowerFlyOut" PublicFolder="Public">
             <uap3:Properties>
-              <SingleTap MessageWParam="0">powerflyout://flyout/</SingleTap>
-              <PressAndHoldStart MessageWParam="1">powerflyout://flyout/</PressAndHoldStart>
-              <PressAndHoldStop MessageWParam="2">powerflyout://release/</PressAndHoldStop>
+              <SingleTap>powerflyout://flyout/</SingleTap>
+              <PressAndHoldStart>powerflyout://flyout/</PressAndHoldStart>
+              <PressAndHoldStop>powerflyout://release/</PressAndHoldStop>
             </uap3:Properties>
           </uap3:AppExtension>
         </uap3:Extension>

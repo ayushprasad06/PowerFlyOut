@@ -47,7 +47,12 @@ a Store copy. The test app version is 0.1.0 and the MSIX version is 1.0.0.0.
 - On supported Windows 11 builds, open Windows Settings from Shortcuts and
   select PowerFlyOut in the Copilot key picker. Return and verify Configured
   and Active. Test Win + C with no dedicated key. Where available, also test
-  tap, hold and release on the physical key. Switch to Search and verify
+  tap, hold and release on the physical key. Launch the menu first, dismiss it,
+  then open PowerFlyOut Settings. Repeat Win + C with Settings focused, behind
+  another app, minimized and closed. Each tap should open the menu without
+  minimizing or restoring Settings. Dismiss the menu between taps. Repeat
+  after exiting via the tray and launching Settings first.
+  Switch to Search and verify
   Not configured on return. On Windows 10 verify Not supported and test
   the custom shortcut.
 

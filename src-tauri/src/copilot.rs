@@ -1,86 +1,44 @@
 // SPDX-FileCopyrightText: 2026 Ayush Prasad
 // SPDX-License-Identifier: GPL-3.0-only
 
-use crate::{LaunchWindow, launch_window};
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::WebviewWindow;
 use windows::{
+    ApplicationModel::Package,
     Win32::{
-        Foundation::{HWND, LPARAM, LRESULT, PROPERTYKEY, WPARAM},
-        System::{Com::StructuredStorage::PROPVARIANT, Variant::VT_UINT},
-        UI::{
-            Shell::{
-                DefSubclassProc,
-                PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow},
-                RemoveWindowSubclass, SetWindowSubclass,
-            },
-            WindowsAndMessaging::{WM_APP, WM_NCDESTROY},
-        },
+        Foundation::PROPERTYKEY,
+        System::{Com::StructuredStorage::PROPVARIANT, Variant::VT_LPWSTR},
+        UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow},
     },
-    core::GUID,
+    core::{GUID, PWSTR},
 };
 
-// https://learn.microsoft.com/windows/apps/develop/windows-integration/copilot-key-state
-const MESSAGE: u32 = WM_APP + 0x504;
-const FAST_PATH: PROPERTYKEY = PROPERTYKEY {
-    fmtid: GUID::from_u128(0x38652bca_4329_4e74_86f9_39cf29345eea),
-    pid: 2,
+// System.AppUserModel.ID overrides the process identity for this HWND only.
+// https://learn.microsoft.com/windows/win32/shell/appids
+const APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
+    fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3),
+    pid: 5,
 };
 
-// Windows can deliver a key press directly to the running Settings window.
-// Keep the URI declarations for cold starts and systems without fast activation.
-pub fn register(settings: &WebviewWindow) {
-    let window = settings.clone();
-    if let Err(error) = settings.run_on_main_thread(move || {
-        if let Ok(hwnd) = window.hwnd()
-            && let Err(error) = install(hwnd, window.app_handle())
-        {
-            eprintln!("Copilot fast activation unavailable: {error}");
-        }
-    }) {
-        eprintln!("Could not schedule Copilot registration: {error}");
-    }
-}
-
-fn install(hwnd: HWND, app: &AppHandle) -> windows::core::Result<()> {
-    // The subclass and property must be installed on the HWND's owning thread.
+// Startup and Settings share one process. If Settings inherits the provider's
+// !App identity, Windows can toggle it instead of activating the flyout URI.
+pub fn identify_settings(settings: &WebviewWindow) -> windows::core::Result<()> {
+    let Ok(package) = Package::Current() else {
+        return Ok(()); // Standalone builds have no MSIX entry points.
+    };
+    let family = package.Id()?.FamilyName()?;
+    let mut id: Vec<u16> = format!("{family}!Settings\0").encode_utf16().collect();
+    let hwnd = settings
+        .hwnd()
+        .map_err(|_| windows::core::Error::from_thread())?;
     unsafe {
         let store: IPropertyStore = SHGetPropertyStoreForWindow(hwnd)?;
-        let mut value = PROPVARIANT::default();
+        // SetValue copies the string. The buffer belongs to id, so the borrowed
+        // PROPVARIANT must never free it with PropVariantClear.
+        let mut value = std::mem::ManuallyDrop::new(PROPVARIANT::default());
         let fields = &mut *value.Anonymous.Anonymous;
-        fields.vt = VT_UINT;
-        fields.Anonymous.uintVal = MESSAGE;
-        let app = Box::into_raw(Box::new(app.clone()));
-        if !SetWindowSubclass(hwnd, Some(on_message), MESSAGE as usize, app as usize).as_bool() {
-            drop(Box::from_raw(app));
-            return Err(windows::core::Error::from_thread());
-        }
-        // From here the subclass owns the handle until WM_NCDESTROY.
-        store.SetValue(&FAST_PATH, &value)?;
+        fields.vt = VT_LPWSTR;
+        fields.Anonymous.pwszVal = PWSTR(id.as_mut_ptr());
+        store.SetValue(&APP_USER_MODEL_ID, &*value)?;
         store.Commit()
-    }
-}
-
-unsafe extern "system" fn on_message(
-    hwnd: HWND,
-    message: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-    id: usize,
-    data: usize,
-) -> LRESULT {
-    // MessageWParam in AppxManifest.xml: tap and hold-start open, release does nothing.
-    if message == MESSAGE {
-        if matches!(wparam.0, 0 | 1) {
-            let app = unsafe { &*(data as *const AppHandle) };
-            launch_window(app, LaunchWindow::Flyout);
-        }
-        return LRESULT(0);
-    }
-    unsafe {
-        if message == WM_NCDESTROY {
-            let _ = RemoveWindowSubclass(hwnd, Some(on_message), id);
-            drop(Box::from_raw(data as *mut AppHandle));
-        }
-        DefSubclassProc(hwnd, message, wparam, lparam)
     }
 }

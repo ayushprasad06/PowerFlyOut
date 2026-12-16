@@ -721,7 +721,12 @@ pub fn open_settings(app: &AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
 
     #[cfg(windows)]
-    crate::copilot::register(&settings);
+    app.run_on_main_thread(move || {
+        if let Err(error) = crate::copilot::identify_settings(&settings) {
+            eprintln!("Could not assign Settings window identity: {error}");
+        }
+    })
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
