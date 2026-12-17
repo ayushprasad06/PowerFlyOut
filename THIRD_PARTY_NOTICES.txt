@@ -6,7 +6,7 @@ These components retain their own terms. Identical texts are printed once for
 the components listed above them. Where offered, the MIT option is generally
 used. This inventory includes the frontend, runtime helpers, native libraries
 and the normal Rust dependency tree, excluding build tools and proc macros.
-See SOURCE.md for corresponding source and the release verification checklist.
+See SOURCE.md for corresponding source.
 Microsoft's SDK notices below do not establish GPL compatibility.
 
 ========================================================================

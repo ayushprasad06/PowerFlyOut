@@ -11,21 +11,16 @@
     <a href="#performance"><img src="https://img.shields.io/badge/MSIX-2.38%20MB-006D77?style=flat-square" alt="2.38 MB MSIX"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--only-6741B7?style=flat-square" alt="GPL-3.0-only"></a>
     <a href="CHANGELOG.md"><img src="https://img.shields.io/github/package-json/v/ayushprasad06/PowerFlyOut?style=flat-square&amp;label=Source&amp;color=2358A7" alt="Source version"></a>
-    <!-- Enable these badges after the first public GitHub release.
-    <a href="https://github.com/ayushprasad06/PowerFlyOut/releases/latest"><img src="https://img.shields.io/github/v/release/ayushprasad06/PowerFlyOut?style=flat-square" alt="Latest release"></a>
-    <a href="https://github.com/ayushprasad06/PowerFlyOut/releases"><img src="https://img.shields.io/github/downloads/ayushprasad06/PowerFlyOut/total?style=flat-square&amp;label=GitHub%20downloads&amp;color=2358A7" alt="GitHub release downloads"></a>
-    -->
   </p>
 
   <a href="https://apps.microsoft.com/detail/9TM65GVFD44Q"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="44" alt="Get it from Microsoft Store"></a>&nbsp;
   <a href="https://github.com/ayushprasad06/PowerFlyOut/releases"><img src="docs/media/releases.svg" height="44" alt="GitHub Releases"></a>
   <p><sub>Microsoft Store · Submitted for certification &nbsp; | &nbsp; Official website · Coming soon</sub></p>
-  <!-- At launch remove the certification status and add the website URL when available. -->
 
   <p><a href="#demo"><b>Watch demo</b></a> · <a href="#features">Features</a> · <a href="#installation">Install</a> · <a href="#shortcuts">Shortcuts</a> · <a href="#workflow">How it works</a> · <a href="#security">Security</a> · <a href="#support">Support</a></p>
 </div>
 
-![PowerFlyOut with Sleep selected between Restart and Hibernate](StoreKit/01-Menu.png)
+![PowerFlyOut with Sleep selected between Restart and Hibernate](docs/media/screenshots/menu.png)
 
 ## Why PowerFlyOut?
 
@@ -65,13 +60,13 @@ Keep it centered for keyboard navigation, tuck it above the taskbar or use a ver
 
 | **01 &nbsp; Choose how it opens** | **02 &nbsp; Put your favorite actions first** |
 | :--- | :--- |
-| [![Shortcuts settings](StoreKit/03-Shortcuts.png)](StoreKit/03-Shortcuts.png) | [![Power Menu settings](StoreKit/05-PowerMenu.png)](StoreKit/05-PowerMenu.png) |
+| [![Shortcuts settings](docs/media/screenshots/shortcuts.png)](docs/media/screenshots/shortcuts.png) | [![Power Menu settings](docs/media/screenshots/power-menu.png)](docs/media/screenshots/power-menu.png) |
 | Use the Copilot key, Win + C, a preset or a shortcut you record. Prefer the mouse? Open the menu from the tray. | Drag actions into order, hide unused buttons and choose the default selection. Adjust menu size and position independently. |
 | **03 &nbsp; Match your desktop** | **04 &nbsp; Add a second check** |
-| [![Appearance settings](StoreKit/04-Appearance.png)](StoreKit/04-Appearance.png) | [![General settings](StoreKit/06-General.png)](StoreKit/06-General.png) |
+| [![Appearance settings](docs/media/screenshots/appearance.png)](docs/media/screenshots/appearance.png) | [![General settings](docs/media/screenshots/general.png)](docs/media/screenshots/general.png) |
 | Match Windows or choose Light or Dark. Tune transparency and acrylic blur. Toggle animations, labels and the accent indicator. | Ask before shutting down, restarting or both. Preview changes safely and choose whether to launch at sign-in. |
 | **05 &nbsp; Choose speed or lower memory use** | **06 &nbsp; See what you’re running** |
-| [![Performance settings](StoreKit/02-Performance.png)](StoreKit/02-Performance.png) | [![About and project links](StoreKit/07-About.png)](StoreKit/07-About.png) |
+| [![Performance settings](docs/media/screenshots/performance.png)](docs/media/screenshots/performance.png) | [![About and project links](docs/media/screenshots/about.png)](docs/media/screenshots/about.png) |
 | Load the menu on demand or keep it in memory for faster access with **Extra Responsiveness**. | Check your installed version, explore the source, read the privacy policy or report an issue directly from About. |
 
 > [!NOTE]
@@ -253,7 +248,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath ".\downloaded-file.zip"
 
 Compare all 64 characters. If the checksum is missing or differs, pause before opening the file. A matching hash verifies integrity against the published value. It does not establish publisher identity.
 
-[Corresponding source](SOURCE.md) · [Release checklist](RELEASING.md) · [MSIX testing](msix/TESTING.md)
+[Corresponding source](SOURCE.md)
 
 <a id="development"></a>
 ## 🛠️ Development
@@ -273,6 +268,23 @@ npm run tauri dev
 ```
 
 To build without launching, replace the last command with `npm run build` followed by `cargo build --release --locked --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml`.
+
+</details>
+
+<details>
+<summary><strong>Package the Windows x64 build</strong></summary>
+
+Build the release executable above and install Windows SDK 10.0.26100.0. From the repository root, run one of these PowerShell commands.
+
+```powershell
+# Create an unsigned MSIX for Store submission
+.\msix\Package.ps1 -Mode Store
+
+# Create a signed test MSIX and standalone build
+.\msix\Package.ps1 -Mode Local
+```
+
+Packages go to `src-tauri/target/release/bundle/store` or `src-tauri/target/release/bundle/local`. Use `-OutputDirectory` to choose a different destination. Local mode creates or reuses a self-signed certificate in the current user's certificate store and exports its public certificate for testing. Neither command installs the app or changes certificate trust.
 
 </details>
 

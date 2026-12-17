@@ -5,7 +5,8 @@
 param(
     [Parameter(Mandatory)]
     [ValidateSet('Local', 'Store')]
-    [string]$Mode
+    [string]$Mode,
+    [string]$OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -54,8 +55,9 @@ try {
     }
 } finally { $image.Dispose() }
 
-$testing = 'D:\PowerFlyOut-Testing'
-$output = if ($Mode -eq 'Local') { "$testing\MSIX" } else { "$release\bundle\store" }
+if (!$OutputDirectory) { $OutputDirectory = Join-Path "$release\bundle" $Mode.ToLowerInvariant() }
+$testing = $OutputDirectory
+$output = if ($Mode -eq 'Local') { "$testing\MSIX" } else { $OutputDirectory }
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $package = "PowerFlyOut_$($version)_x64_$Mode.msix"
 $msix = Join-Path $output $package
@@ -89,8 +91,7 @@ $standalone = Join-Path $testing 'Standalone'
 New-Item -ItemType Directory -Path "$standalone\legal" -Force | Out-Null
 Copy-Item "$stage\powerflyout.exe" "$standalone\PowerFlyOut.exe" -Force
 Copy-Item "$stage\legal\*" "$standalone\legal" -Force
-Copy-Item "$PSScriptRoot\TESTING.md" $testing -Force
-$files = @('Standalone\PowerFlyOut.exe', "MSIX\$package", "MSIX\$public", 'TESTING.md')
+$files = @('Standalone\PowerFlyOut.exe', "MSIX\$package", "MSIX\$public")
 $files += $legal | ForEach-Object { "Standalone\legal\$_" }
 $files | ForEach-Object {
     $hash = (Get-FileHash -LiteralPath (Join-Path $testing $_) -Algorithm SHA256).Hash

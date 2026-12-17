@@ -19,5 +19,5 @@ preferred source for modifications, build and packaging scripts, dependency
 sources and instructions. This includes the source of MPL-covered components
 such as option-ext where distributed.
 
-For local builds see README.md. Maintainers should follow RELEASING.md.
+For local builds see README.md.
 Report missing source through https://github.com/ayushprasad06/PowerFlyOut/issues.
