@@ -39,7 +39,7 @@ fn read_status() -> std::io::Result<&'static str> {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(String::new()),
         result => result,
     };
-    // The provider is App, even when the Settings entry point started this process.
+    // The registered provider is !App. The Settings HWND has its own window ID.
     let family = Package::Current()
         .and_then(|package| package.Id())
         .and_then(|id| id.FamilyName());
