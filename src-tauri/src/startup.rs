@@ -25,7 +25,7 @@ pub struct StartupStatus {
     message: Option<&'static str>,
 }
 
-fn packaged() -> io::Result<bool> {
+pub(crate) fn packaged() -> io::Result<bool> {
     // With an empty buffer Windows reports the required length for a packaged process.
     match unsafe { GetCurrentPackageFullName(&mut 0, None) } {
         ERROR_INSUFFICIENT_BUFFER => Ok(true),

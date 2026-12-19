@@ -19,8 +19,8 @@ const APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
     pid: 5,
 };
 
-// Startup and Settings share one process. If Settings inherits the provider's
-// !App identity, Windows can toggle it instead of activating the flyout URI.
+// !Settings is a window property only. Registering a second application
+// prevents Store Open. Inheriting !App lets Windows toggle Settings on Win+C.
 pub fn identify_settings(settings: &WebviewWindow) -> windows::core::Result<()> {
     let Ok(package) = Package::Current() else {
         return Ok(()); // Standalone builds have no MSIX entry points.

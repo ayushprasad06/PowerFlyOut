@@ -12,7 +12,7 @@ mod tray;
 mod windows;
 mod windows_shortcut;
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum LaunchWindow {
     Settings,
     Flyout,
@@ -31,7 +31,7 @@ fn launch_window(app: &tauri::AppHandle, target: LaunchWindow) {
     });
 }
 
-fn launch_target(args: &[String]) -> Option<LaunchWindow> {
+fn launch_target(args: &[String], packaged: bool) -> Option<LaunchWindow> {
     // Copilot sends a second URI on key release. Opening again would steal focus.
     if args.iter().any(|arg| {
         arg == "--startup"
@@ -41,14 +41,16 @@ fn launch_target(args: &[String]) -> Option<LaunchWindow> {
     }) {
         return None;
     }
-    // An explicit provider URI takes precedence over the Settings launch argument.
+    // The key helper always sends an explicit flyout request.
     if args.iter().any(|arg| {
         arg.trim_end_matches('/')
             .eq_ignore_ascii_case("powerflyout://flyout")
     }) {
         return Some(LaunchWindow::Flyout);
     }
-    if args.iter().any(|arg| arg == "--settings") {
+    // PowerFlyOut.exe is the product entry in MSIX. The portable build
+    // keeps its existing no-argument power menu behavior.
+    if packaged || args.iter().any(|arg| arg == "--settings") {
         Some(LaunchWindow::Settings)
     } else {
         Some(LaunchWindow::Flyout)
@@ -56,7 +58,7 @@ fn launch_target(args: &[String]) -> Option<LaunchWindow> {
 }
 
 fn route_launch(app: &tauri::AppHandle, args: Vec<String>) {
-    if let Some(target) = launch_target(&args) {
+    if let Some(target) = launch_target(&args, startup::packaged().unwrap_or(false)) {
         launch_window(app, target);
     }
 }
@@ -65,7 +67,7 @@ fn route_launch(app: &tauri::AppHandle, args: Vec<String>) {
 fn initial_and_forwarded_activations_share_routing() {
     use LaunchWindow::{Flyout, Settings};
     assert_eq!(
-        launch_target(&["--settings".into(), "powerflyout://flyout/".into()]),
+        launch_target(&["--settings".into(), "powerflyout://flyout/".into()], true),
         Some(Flyout)
     );
     for (argument, expected) in [
@@ -80,8 +82,15 @@ fn initial_and_forwarded_activations_share_routing() {
         if !argument.is_empty() {
             args.push(argument.to_string());
         }
-        assert_eq!(launch_target(&args), expected);
-        assert_eq!(launch_target(&args[1..]), expected);
+        for request in [args.as_slice(), &args[1..]] {
+            assert_eq!(launch_target(request, false), expected);
+            let msix = if argument.is_empty() {
+                Some(Settings)
+            } else {
+                expected
+            };
+            assert_eq!(launch_target(request, true), msix);
+        }
     }
 }
 

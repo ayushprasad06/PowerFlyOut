@@ -7,7 +7,7 @@
     "type": "git",
     "url": "git+https://github.com/ayushprasad06/PowerFlyOut.git"
   },
-  "version": "1.0.0",
+  "version": "1.0.4",
   "type": "module",
   "scripts": {
     "dev": "vite",

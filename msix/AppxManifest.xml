@@ -9,12 +9,12 @@
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap3 uap10 desktop rescap">
-  <Identity Name="AyushPrasad.PowerFlyOut" Publisher="CN=8EFDE5AB-ABD4-4BC3-844A-2A17D5B49731" Version="1.0.0.0"
+  <Identity Name="AyushPrasad.PowerFlyOut" Publisher="CN=8EFDE5AB-ABD4-4BC3-844A-2A17D5B49731" Version="1.0.4.0"
     ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>PowerFlyOut</DisplayName>
     <PublisherDisplayName>Ayush Prasad</PublisherDisplayName>
-    <Logo>Assets\StoreLogo.png</Logo>
+    <Logo>Images\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19045.0"
@@ -24,34 +24,36 @@
     <Resource Language="en-US" />
   </Resources>
   <Applications>
-    <Application Id="App" Executable="powerflyout.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="PowerFlyOut" Description="Open the PowerFlyOut power menu"
-        Square150x150Logo="Assets\Large.png" Square44x44Logo="Assets\Small.png"
-        BackgroundColor="transparent" />
+    <!-- One launch target for Start and Store. Keep !App for existing Copilot assignments. -->
+    <Application Id="App" Executable="PowerFlyOut.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="PowerFlyOut" Description="Customize PowerFlyOut"
+        Square150x150Logo="Images\Square150x150Logo.png" Square44x44Logo="Images\Square44x44Logo.png"
+        BackgroundColor="transparent">
+        <uap:SplashScreen Image="Images\SplashScreen.png" />
+      </uap:VisualElements>
+      <!-- StartupTask.GetAsync resolves tasks owned by the calling application. -->
       <Extensions>
         <desktop:Extension Category="windows.startupTask" uap10:Parameters="--startup">
           <desktop:StartupTask TaskId="PowerFlyOutStartup" Enabled="true" DisplayName="PowerFlyOut" />
         </desktop:Extension>
-        <uap:Extension Category="windows.protocol">
-          <uap:Protocol Name="powerflyout" />
+        <!-- Key activation is a protocol handler, not another Start entry. -->
+        <uap:Extension Category="windows.protocol" Executable="PowerFlyOutKey.exe"
+          EntryPoint="Windows.FullTrustApplication">
+          <uap:Protocol Name="powerflyout">
+            <uap:DisplayName>PowerFlyOut Key</uap:DisplayName>
+          </uap:Protocol>
         </uap:Extension>
         <uap3:Extension Category="windows.appExtension">
           <uap3:AppExtension Name="com.microsoft.windows.copilotkeyprovider" Id="PowerFlyOut"
             DisplayName="PowerFlyOut" Description="Open PowerFlyOut" PublicFolder="Public">
             <uap3:Properties>
-              <SingleTap>powerflyout://flyout/</SingleTap>
-              <PressAndHoldStart>powerflyout://flyout/</PressAndHoldStart>
-              <PressAndHoldStop>powerflyout://release/</PressAndHoldStop>
+              <SingleTap MessageWParam="0">powerflyout://?state=Tap</SingleTap>
+              <PressAndHoldStart MessageWParam="1">powerflyout://?state=Down</PressAndHoldStart>
+              <PressAndHoldStop MessageWParam="2">powerflyout://?state=Up</PressAndHoldStop>
             </uap3:Properties>
           </uap3:AppExtension>
         </uap3:Extension>
       </Extensions>
-    </Application>
-    <Application Id="Settings" Executable="powerflyout.exe" EntryPoint="Windows.FullTrustApplication"
-      uap10:Parameters="--settings">
-      <uap:VisualElements DisplayName="PowerFlyOut Settings" Description="Customize PowerFlyOut"
-        Square150x150Logo="Assets\Large.png" Square44x44Logo="Assets\Small.png"
-        BackgroundColor="transparent" />
     </Application>
   </Applications>
   <Capabilities>
