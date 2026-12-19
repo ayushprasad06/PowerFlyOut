@@ -8,14 +8,13 @@
 
   <p>
     <a href="#installation"><img src="https://img.shields.io/badge/Windows-10%20%26%2011%20%C2%B7%20x64-0078D4?style=flat-square" alt="Windows 10 and 11 x64"></a>
-    <a href="#performance"><img src="https://img.shields.io/badge/MSIX-2.38%20MB-006D77?style=flat-square" alt="2.38 MB MSIX"></a>
+    <a href="https://github.com/ayushprasad06/PowerFlyOut/releases/latest"><img src="https://img.shields.io/github/v/release/ayushprasad06/PowerFlyOut?style=flat-square&amp;label=Latest%20release&amp;color=006D77" alt="Latest GitHub release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--only-6741B7?style=flat-square" alt="GPL-3.0-only"></a>
-    <a href="CHANGELOG.md"><img src="https://img.shields.io/github/package-json/v/ayushprasad06/PowerFlyOut?style=flat-square&amp;label=Source&amp;color=2358A7" alt="Source version"></a>
   </p>
 
-  <a href="https://apps.microsoft.com/detail/9TM65GVFD44Q"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="44" alt="Get it from Microsoft Store"></a>&nbsp;
+  <a href="https://apps.microsoft.com/detail/9MT65GVFD44Q"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="44" alt="Get it from Microsoft Store"></a>&nbsp;
   <a href="https://github.com/ayushprasad06/PowerFlyOut/releases"><img src="docs/media/releases.svg" height="44" alt="GitHub Releases"></a>
-  <p><sub>Microsoft Store · Submitted for certification &nbsp; | &nbsp; Official website · Coming soon</sub></p>
+  <p><a href="https://powerflyout.app/"><strong>Visit powerflyout.app</strong></a> &nbsp; · &nbsp; <a href="https://github.com/ayushprasad06/PowerFlyOut/releases/latest/download/PowerFlyOut-Installer.exe">Download the Windows installer</a></p>
 
   <p><a href="#demo"><b>Watch demo</b></a> · <a href="#features">Features</a> · <a href="#installation">Install</a> · <a href="#shortcuts">Shortcuts</a> · <a href="#workflow">How it works</a> · <a href="#security">Security</a> · <a href="#support">Support</a></p>
 </div>
@@ -78,16 +77,16 @@ Keep it centered for keyboard navigation, tuck it above the taskbar or use a ver
 
 **Supported PCs** &nbsp; Windows 10 22H2 or Windows 11 · x64 · Microsoft Edge WebView2 Runtime
 
-| Get PowerFlyOut | Best for |
-| --- | --- |
-| [![Get it from Microsoft Store](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9TM65GVFD44Q) | Install through Windows once certification is complete. |
-| [![GitHub Releases](docs/media/releases.svg)](https://github.com/ayushprasad06/PowerFlyOut/releases) | Find published builds, version notes and matching source archives. [Verify your download](#security). |
-| **[Build from source](#development)** | Run the current code locally or contribute a change. |
+**[Install PowerFlyOut from Microsoft Store](https://apps.microsoft.com/detail/9MT65GVFD44Q)** for automatic updates and native Copilot key support on compatible Windows 11 PCs.
+
+Prefer a direct download? [Download PowerFlyOut-Installer.exe](https://github.com/ayushprasad06/PowerFlyOut/releases/latest/download/PowerFlyOut-Installer.exe) from GitHub. This Microsoft-signed web installer needs an internet connection and installs the latest version available from the Store.
+
+[Official website](https://powerflyout.app/) · [Release notes](https://github.com/ayushprasad06/PowerFlyOut/releases/latest) · [Verify the installer](#security) · [Build from source](#development)
 
 <a id="shortcuts"></a>
 ## ⌨️ Getting started
 
-Launch PowerFlyOut and press <kbd>Alt</kbd> + <kbd>Q</kbd>. To change how it opens, right-click the tray icon and select **Settings → Shortcuts**.
+Select **Open** in Microsoft Store or launch **PowerFlyOut** from Start to open Settings. Press <kbd>Alt</kbd> + <kbd>Q</kbd> to show the power menu and <kbd>Esc</kbd> to dismiss it. Choose **Shortcuts** in Settings to change the key combination.
 
 | Your setup | Available shortcuts |
 | --- | --- |
@@ -103,6 +102,8 @@ Launch PowerFlyOut and press <kbd>Alt</kbd> + <kbd>Q</kbd>. To change how it ope
 3. Return to Shortcuts and check for **Configured**. Try **Win + C** or tap your Copilot key.
 
 If the Windows picker is unavailable, use the custom shortcut below.
+
+If Settings shows an older version after installing the MSIX, quit any standalone copy from the tray and turn off its launch at startup first. Open **PowerFlyOut** from Start and check the version again. Both builds share a single running instance, so an older copy can receive launches intended for the installed app.
 
 </details>
 
@@ -131,7 +132,7 @@ If the Windows picker is unavailable, use the custom shortcut below.
 | While idle | Releases menu resources | Uses more background memory |
 | Best for | Occasional use | Frequent opening with less startup delay |
 
-**2.38 MB** is the compressed x64 Store package size. In an idle test, PowerFlyOut’s main process used **about 5 MB** of private working memory. WebView2 processes use additional RAM, so total memory use is higher and varies by system.
+In an idle test, PowerFlyOut’s main process used **about 5 MB** of private working memory. WebView2 processes use additional RAM, so total memory use is higher and varies by system.
 
 ### What Extra Responsiveness changes
 
@@ -156,7 +157,7 @@ A single desktop process handles launches, tray commands and shortcuts. The menu
 On supported Windows 11 builds, **Windows itself routes the key press**. The packaged app registers as a Copilot key provider. You decide whether to assign it in Windows Settings.
 
 1. **Register.** The [MSIX manifest](msix/AppxManifest.xml) declares the `com.microsoft.windows.copilotkeyprovider` extension and the `powerflyout` protocol.
-2. **Activate.** A tap or the start of a hold opens `powerflyout://flyout/`. The single-instance handler forwards the request to the running app. Releasing a held key sends `powerflyout://release/`, which the app ignores so the menu doesn’t open twice.
+2. **Activate.** Start and Microsoft Store open Settings through the single **PowerFlyOut** entry. Windows sends key presses to a [protocol handler](msix/key.rs) that requests the power menu on a tap or the start of a hold. The handler ignores key releases. The single-instance handler forwards the request if PowerFlyOut is already running.
 3. **Keep Settings separate.** Both windows share a process. A distinct [AppUserModelID for Settings](src-tauri/src/copilot.rs) keeps Windows from toggling the Settings window when you want the menu.
 
 The [custom shortcut](src-tauri/src/shortcuts.rs) takes a separate path through Tauri’s global shortcut plugin. That’s why **Alt + Q** works on Windows 10 and 11 without a Copilot key or the Windows 11 picker.
@@ -240,10 +241,10 @@ flowchart TD
 
 ### Verify a release with SHA-256
 
-For GitHub downloads, look for the checksum matching your **exact filename and version** in the [release notes](https://github.com/ayushprasad06/PowerFlyOut/releases) or attached `SHA256SUMS.txt`. Open PowerShell in your download folder and substitute the downloaded filename.
+Find the installer checksum in the [GitHub release](https://github.com/ayushprasad06/PowerFlyOut/releases) you downloaded it from. Open PowerShell in your download folder and run the following command.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath ".\downloaded-file.zip"
+Get-FileHash -Algorithm SHA256 -LiteralPath ".\PowerFlyOut-Installer.exe"
 ```
 
 Compare all 64 characters. If the checksum is missing or differs, pause before opening the file. A matching hash verifies integrity against the published value. It does not establish publisher identity.
@@ -319,7 +320,7 @@ Packages go to `src-tauri/target/release/bundle/store` or `src-tauri/target/rele
   <br>
   <img src="src-tauri/icons/128x128.png" width="54" alt="">
   <p>Created, designed and developed by <strong>Ayush Prasad</strong><br>
-  <a href="https://github.com/ayushprasad06">GitHub</a> &nbsp; · &nbsp; <a href="https://www.linkedin.com/in/ayushprasad2006/">LinkedIn</a> &nbsp; · &nbsp; Official website coming soon</p>
+  <a href="https://github.com/ayushprasad06">GitHub</a> &nbsp; · &nbsp; <a href="https://www.linkedin.com/in/ayushprasad2006/">LinkedIn</a> &nbsp; · &nbsp; <a href="https://powerflyout.app/">powerflyout.app</a></p>
 </div>
 
 ## License and attribution
