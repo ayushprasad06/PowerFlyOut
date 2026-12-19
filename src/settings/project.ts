@@ -3,6 +3,7 @@
 
 import { version } from "../../package.json";
 
+export const website = "https://powerflyout.app/";
 export const github = "https://github.com/ayushprasad06";
 export const linkedin = "https://www.linkedin.com/in/ayushprasad2006/";
 export const coffee = "https://buymeacoffee.com/ayushprasad";

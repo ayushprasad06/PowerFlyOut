@@ -1,24 +1,41 @@
 # Changelog
 
 Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-The project uses [Semantic Versioning](https://semver.org/) for release versions.
+The project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-The first public release is planned for **v1.0.0**.
+## [1.0.5] - 2026-12-19
 
 ### Added
 
-- Windows 11 power flyout with global shortcut, system tray and Copilot key support.
-- Shutdown, restart, sleep, hibernation, lock and sign-out actions, with availability
-  checks for sleep and hibernation.
-- Independent shutdown and restart confirmations.
-- Saved preferences for startup, shortcuts, action order, visibility, themes,
-  transparency, menu size, position, animations and the accent indicator.
-- GitHub issue forms for bug reports, feature requests and feedback.
-- GPL v3 licensing, local legal documents in About and distribution notices.
+- Open the [official website](https://powerflyout.app/) from Settings → About →
+  Project links to try the interactive demo or find download options.
+
+## [1.0.0] - 2026-12-16
+
+First release for Windows 10 22H2 and Windows 11 (x64).
+
+### Added
+
+- Open the power menu with Alt + Q, a custom global shortcut or the system tray.
+- Assign the Copilot key and Win + C to PowerFlyOut on supported Windows 11
+  installations using the packaged app and Windows Settings.
+- Shut down, restart, sleep, hibernate, lock or sign out. Sleep and Hibernate
+  depend on device support. Shutdown and restart have separate confirmation options.
+- Choose the order, visibility and default selection of actions. Set menu size
+  and position, theme, transparency, acrylic blur, animations, labels and accent.
+- Preview the menu without executing power actions. Save preferences locally
+  and choose whether to launch at sign-in.
+- Enable Extra Responsiveness to keep the menu loaded between uses.
+- Include GPLv3 license text, corresponding source information and third-party
+  notices with the app.
 
 ### Fixed
 
-- In the MSIX build, Win + C and the Copilot key now open the power menu
-  without minimizing or restoring an open PowerFlyOut Settings window.
+- In the MSIX build, the Copilot key and Win + C open the menu without
+  minimizing or restoring the Settings window.
+
+[Unreleased]: https://github.com/ayushprasad06/PowerFlyOut/compare/v1.0.5...HEAD
+[1.0.5]: https://github.com/ayushprasad06/PowerFlyOut/releases/tag/v1.0.5
+[1.0.0]: https://github.com/ayushprasad06/PowerFlyOut/releases/tag/v1.0.0

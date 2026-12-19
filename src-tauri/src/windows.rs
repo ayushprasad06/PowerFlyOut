@@ -708,7 +708,13 @@ pub fn open_settings(app: &AppHandle) -> Result<(), String> {
             if url.scheme() == "https"
                 && matches!(
                     url.host_str(),
-                    Some("github.com" | "www.linkedin.com" | "buymeacoffee.com" | "buymeatea.in")
+                    Some(
+                        "powerflyout.app"
+                            | "github.com"
+                            | "www.linkedin.com"
+                            | "buymeacoffee.com"
+                            | "buymeatea.in"
+                    )
                 )
             {
                 if let Err(error) = open::that_detached(url.as_str()) {

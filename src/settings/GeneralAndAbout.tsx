@@ -7,6 +7,7 @@ import {
   CodeXml,
   FileText,
   Flag,
+  Globe,
   RotateCcw,
   Scale,
   ShieldCheck,
@@ -19,7 +20,7 @@ import { MenuPreview } from "./MenuPreview";
 import { Row, Switch } from "./Controls";
 import { Keycaps, useWindowsShortcutStatus, WindowsShortcut } from "./Shortcuts";
 import type { PageProps } from "./preferences";
-import { bugReportUrl, documents, github, linkedin, repository } from "./project";
+import { bugReportUrl, documents, github, linkedin, repository, website } from "./project";
 
 export function About() {
   return (
@@ -48,6 +49,9 @@ export function About() {
 
       <h2>Project links</h2>
       <div className="row-group">
+        <a className="link-row" href={website} target="_blank" rel="noreferrer">
+          <Globe /> Official website <ArrowUpRight />
+        </a>
         <a className="link-row" href={repository} target="_blank" rel="noreferrer">
           <CodeXml /> Source code <ArrowUpRight />
         </a>
